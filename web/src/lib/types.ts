@@ -1,0 +1,228 @@
+// Shapes returned by the Parsonage API (see app/Http/Resources in the Laravel app).
+
+export type Role = 'owner' | 'adult' | 'teen' | 'kid'
+
+export interface UserMembership {
+  id: number
+  role: Role
+  color: string | null
+  household: { id: number; name: string }
+}
+
+export interface User {
+  id: number
+  name: string
+  email: string | null
+  memberships: UserMembership[]
+}
+
+export interface Member {
+  id: number
+  household_id: number
+  name: string
+  role: Role
+  color: string | null
+  has_login: boolean
+}
+
+export interface Store {
+  id: number
+  name: string
+  sort: number
+  walk_from: 'front' | 'back'
+}
+
+export interface Section {
+  id: number
+  name: string
+  sort: number
+}
+
+export interface Household {
+  id: number
+  name: string
+  timezone: string
+  members: Member[]
+  stores: Store[]
+  sections: Section[]
+}
+
+export interface GroceryItem {
+  id: number
+  name: string
+  default_store_id: number | null
+  section_id: number | null
+  is_staple: boolean
+  aliases: string[]
+}
+
+export type ListItemStatus = 'needed' | 'pantry_check' | 'in_cart'
+
+export interface ListItem {
+  id: number
+  list_id: number
+  list_name?: string
+  grocery_item: GroceryItem
+  store_id: number | null
+  qty: number | string | null
+  unit: string | null
+  note: string | null
+  status: ListItemStatus
+  source: string
+  added_by: string | null
+  checked_by: string | null
+  checked_at: string | null
+  updated_at: string | null
+}
+
+export type ListKind = 'groceries' | 'person' | 'event' | 'other'
+
+export interface GroceryList {
+  id: number
+  name: string
+  kind: ListKind
+  owner_membership_id: number | null
+  archived_at: string | null
+  items?: ListItem[]
+}
+
+export interface StoreRun {
+  store: Store
+  either: ListItem[]
+  sections: { section: Section | null; items: ListItem[] }[]
+  in_cart: ListItem[]
+  remaining: number
+}
+
+export interface Ingredient {
+  id: number
+  grocery_item: GroceryItem
+  qty: number | string | null
+  unit: string | null
+  note: string | null
+}
+
+export interface Recipe {
+  id: number
+  name: string
+  kind: 'full' | 'quick'
+  servings: number | null
+  source_url: string | null
+  notes: string | null
+  tags: string[]
+  ingredients?: Ingredient[]
+}
+
+export interface MealPlanEntry {
+  id: number
+  date: string
+  meal: 'dinner' | 'lunch' | 'breakfast'
+  recipe: { id: number; name: string; kind: 'full' | 'quick' } | null
+  text: string | null
+  servings: number | null
+}
+
+export interface MealPlanDay {
+  date: string
+  weekday: string
+  meals: MealPlanEntry[]
+}
+
+export interface MealPlan {
+  start: string
+  end: string
+  days: MealPlanDay[]
+}
+
+export interface BuildListResult {
+  list_id: number
+  meals: number
+  added: number
+  merged: number
+  pantry_check: number
+  skipped: number
+  replaced: number
+  summary: string
+}
+
+export type EventKind = 'event' | 'birthday' | 'anniversary'
+
+/** One day's showing of an event, with repeats already expanded by the API. */
+export interface Occurrence {
+  id: string
+  event_id: number
+  title: string
+  all_day: boolean
+  date: string
+  starts_at: string | null
+  ends_at: string | null
+  end_date: string
+  location: string | null
+  notes: string | null
+  kind: EventKind
+  repeats: boolean
+  member_ids: number[]
+  colors: string[]
+  calendar: string | null
+  read_only: boolean
+}
+
+export interface CalendarEvent {
+  id: number
+  title: string
+  all_day: boolean
+  start_date: string | null
+  end_date: string | null
+  starts_at: string | null
+  ends_at: string | null
+  rrule: string | null
+  skipped_dates: string[]
+  location: string | null
+  notes: string | null
+  kind: EventKind
+  source: string
+  member_ids?: number[]
+  calendar?: string | null
+  read_only: boolean
+}
+
+export interface WeekDay {
+  date: string
+  weekday: string
+  events: Occurrence[]
+  meals: MealPlanEntry[]
+}
+
+export interface Week {
+  start: string
+  end: string
+  timezone: string
+  days: WeekDay[]
+}
+
+export interface CalendarFeed {
+  id: number
+  member_id: number | null
+  name: string
+  include_meals: boolean
+  url: string
+  webcal_url: string
+  created_at: string | null
+}
+
+export interface CalendarSubscription {
+  id: number
+  name: string
+  url: string
+  member_id: number | null
+  color: string | null
+  last_synced_at: string | null
+  last_error: string | null
+  event_count?: number
+}
+
+export interface Invitation {
+  code: string
+  role: 'adult' | 'teen'
+  expires_at: string
+}

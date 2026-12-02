@@ -2,7 +2,8 @@
 
 The Laravel API behind Parsonage, the Hayden family's app for the week's dinners,
 store-split grocery runs and the family calendar. The SwiftUI app for iPhone
-and Mac talks to it, and later so will Claude (MCP) and Alexa.
+and Mac talks to it, and later so will Claude (MCP) and Alexa. A React web app in
+`web/` is served at `/app`.
 
 ## Running it
 
@@ -23,6 +24,34 @@ To try the API before the app exists, mint a token on the server and use it as a
 ```sh
 php artisan parsonage:token ryan@example.com --name=Ryan
 ```
+
+## The web app
+
+`web/` is a React app (Vite, TypeScript, Tailwind with shadcn/ui, TanStack Query). It builds
+into `public/app`, and Laravel serves it at `/app` (`/` redirects there), on the same origin as
+`/api`, so there's no CORS to set up.
+
+```sh
+npm --prefix web ci
+npm --prefix web run build   # typecheck, then build into public/app
+npm --prefix web test        # vitest
+npm --prefix web run dev     # http://localhost:5173/app/, proxying /api to localhost:8000
+```
+
+On Forge, add `npm --prefix web ci && npm --prefix web run build` to the deploy script.
+
+Sign in with Apple on the web needs an Apple **Services ID** (Apple Developer > Identifiers >
+Services IDs) with Sign in with Apple turned on, the site's domain, and the return URL
+`https://<your domain>/app/`. Then in `.env`:
+
+```sh
+APPLE_CLIENT_IDS=com.example.parsonage,com.example.parsonage.web   # app bundle ID, Services ID
+VITE_APPLE_SERVICES_ID=com.example.parsonage.web
+# VITE_APPLE_REDIRECT_URI=https://<your domain>/app/   # only if it differs from that default
+```
+
+`VITE_` settings are read at build time, so rebuild after changing them. Until they're set, the
+sign-in page takes a token from `php artisan parsonage:token`.
 
 ## How it's organized
 
