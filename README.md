@@ -1,7 +1,7 @@
 # Parsonage API
 
 The Laravel API behind Parsonage, the Hayden family's app for the week's dinners,
-store-split grocery runs and (soon) the family calendar. The SwiftUI app for iPhone
+store-split grocery runs and the family calendar. The SwiftUI app for iPhone
 and Mac talks to it, and later so will Claude (MCP) and Alexa.
 
 ## Running it
@@ -14,7 +14,9 @@ php artisan migrate
 php artisan test
 ```
 
-On Forge, set `APPLE_CLIENT_IDS` to the app's bundle ID (comma-separate more than one).
+On Forge, set `APPLE_CLIENT_IDS` to the app's bundle ID (comma-separate more than one), and
+turn on the Scheduler (it runs `php artisan schedule:run` every minute) so outside calendars
+refresh hourly. No queue worker is needed.
 
 To try the API before the app exists, mint a token on the server and use it as a Bearer token:
 
@@ -38,6 +40,18 @@ php artisan parsonage:token ryan@example.com --name=Ryan
 - **Meals:** recipes (full, or quick like Chick-fil-a), `PUT /api/meal-plan/{date}` for a
   recipe or free text, and `POST /api/meal-plan/build-list` for "Build my list": scale to
   servings, merge, staples to `GET /api/pantry-check`, the rest onto the store runs.
+- **Calendar:** events for the whole family or for chosen people (each person has a color),
+  all-day or timed, with repeats as RFC 5545 rules (`FREQ=WEEKLY;BYDAY=TU`). Times without an
+  offset are read in the family's time zone (`America/Chicago` by default), and repeats keep
+  their local time across daylight saving. Birthdays and anniversaries repeat yearly on their
+  own. `GET /api/week` is the home screen: each day's events and dinner together.
+- **Calendar links out:** `POST /api/calendar-feeds` makes a private `.ics` link for the whole
+  family or one person, to subscribe to in Apple, Google or Outlook Calendar. Dinners come
+  along as all-day "free" entries. Links can be revoked.
+- **Outside calendars in:** `POST /api/calendar-subscriptions` takes a school's or Cozi's
+  iCal link (https or webcal), syncs it straight away and then hourly. Its events show
+  read-only. Links that point at private network addresses are refused, including after
+  redirects.
 
 ## Endpoints
 
@@ -64,3 +78,9 @@ php artisan parsonage:token ryan@example.com --name=Ryan
 | GET | /api/stores/{store}/run | A store's run in walking order |
 | POST | /api/stores/{store}/run/finish | Clear what was checked off |
 | GET | /api/pantry-check | Staples to check before shopping |
+| GET | /api/week?start=&days=&member_id= | Each day's events and dinner |
+| GET | /api/events?start=&end=&member_id= | Events in a range, repeats expanded |
+| POST, GET {id}, PATCH, DELETE | /api/events | One event; `DELETE ?date=` skips one day, `&following=1` ends the series |
+| GET, POST, DELETE | /api/calendar-feeds | Private .ics links |
+| GET | /api/ical/{token}.ics | The feed itself (no sign-in) |
+| GET, POST, PATCH, DELETE | /api/calendar-subscriptions | Outside calendars; `POST {id}/sync` refreshes now |

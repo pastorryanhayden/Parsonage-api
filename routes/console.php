@@ -1,8 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Outside calendars (school, sports, Cozi during the switch) refresh every hour.
+Schedule::command('parsonage:sync-calendars')->hourly()->withoutOverlapping();

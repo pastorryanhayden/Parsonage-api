@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Household extends Model
 {
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'timezone'];
 
     public function memberships(): HasMany
     {
