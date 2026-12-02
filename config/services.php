@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Sign in with Apple: comma-separated bundle IDs (iPhone/Mac app) and service IDs allowed as the token audience.
+    'apple' => [
+        'client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('APPLE_CLIENT_IDS', ''))))),
+    ],
+
 ];
