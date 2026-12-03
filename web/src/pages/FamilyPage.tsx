@@ -18,6 +18,7 @@ import {
   useUpdateHousehold,
 } from '@/hooks/queries'
 import { useFamily } from '@/hooks/useFamily'
+import { AssistantsCard } from '@/components/AssistantsCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -40,6 +41,7 @@ export function FamilyPage() {
         {canManage && <InviteCard />}
         <StoresCard />
         <SectionsCard />
+        {canManage && <AssistantsCard />}
         {canManage && <SettingsCard />}
       </div>
     </>

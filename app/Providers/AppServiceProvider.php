@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Auth\AppleTokenVerifier;
 use App\Auth\JwksAppleTokenVerifier;
+use App\Services\Alexa\AmazonRequestVerifier;
+use App\Services\Alexa\RequestVerifier;
 use App\Services\Calendar\Sync\DnsHostResolver;
 use App\Services\Calendar\Sync\HostResolver;
 use App\Support\CurrentHousehold;
@@ -17,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(CurrentHousehold::class);
 
         $this->app->bind(HostResolver::class, DnsHostResolver::class);
+
+        $this->app->bind(RequestVerifier::class, AmazonRequestVerifier::class);
 
         $this->app->bind(AppleTokenVerifier::class, fn () => new JwksAppleTokenVerifier(
             config('services.apple.client_ids', []),

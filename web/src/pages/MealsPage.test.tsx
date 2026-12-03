@@ -28,11 +28,11 @@ function plan(meals: MealPlanEntry[] = [], dinnerEvents: MealPlan['days'][number
 function setup(week: MealPlan) {
   signedIn()
   return mockApi({
-    'GET /me': () => ({ data: ryan }),
-    'GET /household': () => ({ data: haydens }),
+    'GET /me': () => ryan,
+    'GET /household': () => haydens,
     'GET /meal-plan': () => week,
-    'GET /recipes': () => ({ data: [] }),
-    'PUT /meal-plan/:date': (call) => ({ data: entry(99, call.path.split('/')[2], call.body as Partial<MealPlanEntry>) }),
+    'GET /recipes': () => [],
+    'PUT /meal-plan/:date': (call) => entry(99, call.path.split('/')[2], call.body as Partial<MealPlanEntry>),
     'DELETE /meal-plan/:date': () => undefined,
   })
 }

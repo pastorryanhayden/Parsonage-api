@@ -33,6 +33,21 @@ class MealPlanEntry extends Model
         return $this->kind === self::KIND_OUT;
     }
 
+    /**
+     * A planned meal in words, from its API shape: "Tacos", "Leftovers",
+     * "eating out" or "eating out: Christmas party".
+     *
+     * @param  array<string, mixed>  $meal  as MealPlanEntryResource gives it
+     */
+    public static function describe(array $meal): ?string
+    {
+        if (($meal['kind'] ?? self::KIND_MEAL) === self::KIND_OUT) {
+            return 'eating out'.($meal['text'] ? ': '.$meal['text'] : '');
+        }
+
+        return $meal['recipe']['name'] ?? $meal['text'];
+    }
+
     public function recipe(): BelongsTo
     {
         return $this->belongsTo(Recipe::class);

@@ -34,10 +34,10 @@ describe('this week', () => {
   it('shows nights out, planned lunches, and offers dinnertime events as nights out', async () => {
     signedIn()
     const { calls } = mockApi({
-      'GET /me': () => ({ data: ryan }),
-      'GET /household': () => ({ data: haydens }),
+      'GET /me': () => ryan,
+      'GET /household': () => haydens,
       'GET /week': () => week,
-      'PUT /meal-plan/:date': (call) => ({ data: { id: 3, date: '2026-12-04', ...(call.body as object) } }),
+      'PUT /meal-plan/:date': (call) => ({ id: 3, date: '2026-12-04', ...(call.body as object) }),
     })
     renderApp(<App />, { route: '/' })
 

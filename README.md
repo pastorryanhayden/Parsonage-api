@@ -2,8 +2,8 @@
 
 The Laravel API behind Parsonage, the Hayden family's app for the week's dinners,
 store-split grocery runs and the family calendar. The SwiftUI app for iPhone
-and Mac talks to it, and later so will Claude (MCP) and Alexa. A React web app in
-`web/` is served at `/app`.
+and Mac talks to it, and so can Claude (as a connector) and a private Alexa skill. A React
+web app in `web/` is served at `/app`.
 
 ## Running it
 
@@ -81,6 +81,13 @@ sign-in page takes a token from `php artisan parsonage:token`.
   iCal link (https or webcal), syncs it straight away and then hourly. Its events show
   read-only. Links that point at private network addresses are refused, including after
   redirects.
+- **Claude and Alexa:** a parent makes a private link on the Family page (or
+  `POST /api/assistant-links` with `kind` `claude` or `alexa`). The link is shown once, acts as
+  the parent who made it, and can be turned off. Claude uses it as a custom connector: an MCP
+  server at `/mcp/{token}` with tools to read the week, read, add to and remove from the
+  grocery list, find recipes, plan dinners, build the list and add events. Alexa uses
+  `/api/alexa/{token}` as a private skill's endpoint; every request must carry Amazon's
+  signature. Items added this way are marked as coming from Claude or Alexa.
 
 ## Endpoints
 
@@ -113,3 +120,17 @@ sign-in page takes a token from `php artisan parsonage:token`.
 | GET, POST, DELETE | /api/calendar-feeds | Private .ics links |
 | GET | /api/ical/{token}.ics | The feed itself (no sign-in) |
 | GET, POST, PATCH, DELETE | /api/calendar-subscriptions | Outside calendars; `POST {id}/sync` refreshes now |
+| GET, POST, DELETE | /api/assistant-links | Private links for Claude and Alexa (parents only) |
+| POST | /mcp/{token} | Claude's connector (MCP over HTTP, no sign-in) |
+| POST | /api/alexa/{token} | The Alexa skill's endpoint (Amazon-signed requests only) |
+
+## Connecting Claude
+
+On the Family page, choose **Make a Claude link** and copy it. In Claude, open Settings, then
+Connectors, choose **Add custom connector**, give it a name like Parsonage and paste the link as
+the URL. Then you can ask things like "what's for dinner this week?", "add milk and paper towels
+to the Aldi list" or "put Molly's basketball on Fridays at 6".
+
+## Connecting Alexa
+
+See [alexa/README.md](alexa/README.md).

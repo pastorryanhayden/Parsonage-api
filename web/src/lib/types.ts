@@ -226,6 +226,17 @@ export interface CalendarFeed {
   created_at: string | null
 }
 
+export interface AssistantLink {
+  id: number
+  kind: 'claude' | 'alexa'
+  name: string
+  acts_as: string | null
+  last_used_at: string | null
+  created_at: string | null
+  /** Only in the answer that made it: the private link is shown once. */
+  url?: string
+}
+
 export interface CalendarSubscription {
   id: number
   name: string
