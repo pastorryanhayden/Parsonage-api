@@ -7,6 +7,7 @@ import { api, apiData } from '@/lib/api'
 import type {
   BuildListResult,
   CalendarEvent,
+  AssistantLink,
   CalendarFeed,
   CalendarSubscription,
   GroceryItem,
@@ -39,6 +40,7 @@ export const keys = {
   pantry: ['pantry-check'] as const,
   groceryItems: (search: string) => ['grocery-items', search] as const,
   feeds: ['calendar-feeds'] as const,
+  assistants: ['assistant-links'] as const,
   subscriptions: ['calendar-subscriptions'] as const,
 }
 
@@ -228,6 +230,27 @@ export function useRevokeFeed() {
   return useMutation({
     mutationFn: (id: number) => api(`/calendar-feeds/${id}`, { method: 'DELETE' }),
     onSuccess: () => invalidate('calendar-feeds'),
+  })
+}
+
+export function useAssistantLinks() {
+  return useQuery({ queryKey: keys.assistants, queryFn: () => apiData<AssistantLink[]>('/assistant-links') })
+}
+
+export function useCreateAssistantLink() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (body: { kind: AssistantLink['kind']; name?: string }) =>
+      apiData<AssistantLink>('/assistant-links', { method: 'POST', body }),
+    onSuccess: () => invalidate('assistant-links'),
+  })
+}
+
+export function useRevokeAssistantLink() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (id: number) => api(`/assistant-links/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate('assistant-links'),
   })
 }
 

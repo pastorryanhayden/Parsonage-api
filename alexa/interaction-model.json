@@ -1,0 +1,84 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "the parsonage",
+      "intents": [
+        {
+          "name": "AddItemIntent",
+          "slots": [{ "name": "item", "type": "AMAZON.SearchQuery" }],
+          "samples": [
+            "add {item}",
+            "add {item} to the list",
+            "add {item} to the grocery list",
+            "add {item} to groceries",
+            "put {item} on the list",
+            "put {item} on the grocery list",
+            "we need {item}",
+            "we're out of {item}",
+            "we are out of {item}"
+          ]
+        },
+        {
+          "name": "ReadListIntent",
+          "slots": [{ "name": "store", "type": "STORE" }],
+          "samples": [
+            "what's on the list",
+            "what is on the list",
+            "what's on the grocery list",
+            "read the list",
+            "read me the list",
+            "what do we need",
+            "what's on the {store} list",
+            "what is on the {store} list",
+            "what do we need from {store}",
+            "what do we need at {store}",
+            "read the {store} list"
+          ]
+        },
+        {
+          "name": "WhatsForDinnerIntent",
+          "slots": [{ "name": "date", "type": "AMAZON.DATE" }],
+          "samples": [
+            "what's for dinner",
+            "what is for dinner",
+            "what's for dinner {date}",
+            "what is for dinner {date}",
+            "what are we having for dinner",
+            "what are we having for dinner {date}",
+            "what's for supper",
+            "what's for supper {date}",
+            "what are the dinners {date}"
+          ]
+        },
+        {
+          "name": "CalendarIntent",
+          "slots": [{ "name": "date", "type": "AMAZON.DATE" }],
+          "samples": [
+            "what's on the calendar",
+            "what is on the calendar",
+            "what's on the calendar {date}",
+            "what is on the calendar {date}",
+            "what's happening {date}",
+            "what do we have going on {date}",
+            "what do we have {date}",
+            "what's going on {date}"
+          ]
+        },
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.NavigateHomeIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] }
+      ],
+      "types": [
+        {
+          "name": "STORE",
+          "values": [
+            { "name": { "value": "Walmart", "synonyms": ["wal-mart", "wally world"] } },
+            { "name": { "value": "Aldi", "synonyms": ["aldi's", "aldis"] } }
+          ]
+        }
+      ]
+    }
+  }
+}
