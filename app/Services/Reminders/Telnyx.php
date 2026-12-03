@@ -35,6 +35,7 @@ class Telnyx
                 'to' => $to,
                 'text' => Str::limit($text, 155),
                 'type' => 'SMS',
+                'use_profile_webhooks' => false,
             ] : [
                 'from' => $from,
                 'to' => [$to],
