@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AlexaController;
+use App\Http\Controllers\Api\AssistantLinkController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\Api\CalendarSubscriptionController;
@@ -17,6 +19,8 @@ use App\Http\Controllers\Api\ShoppingController;
 use App\Http\Controllers\Api\StoreController;
 use App\Http\Controllers\Api\WeekController;
 use App\Http\Controllers\IcalController;
+use App\Http\Middleware\ResolveAssistantLink;
+use App\Http\Middleware\VerifyAlexaRequest;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/apple', [AuthController::class, 'apple'])->middleware('throttle:10,1');
@@ -25,6 +29,11 @@ Route::post('/auth/apple', [AuthController::class, 'apple'])->middleware('thrott
 Route::get('/ical/{token}.ics', IcalController::class)
     ->where('token', '[A-Za-z0-9]{40,64}')
     ->middleware('throttle:60,1');
+
+// The family's private Alexa skill. Amazon signs each request; the token picks the family.
+Route::post('/alexa/{token}', AlexaController::class)
+    ->where('token', '[A-Za-z0-9]{40,64}')
+    ->middleware([VerifyAlexaRequest::class, ResolveAssistantLink::class.':alexa', 'throttle:60,1']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -69,6 +78,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/calendar-feeds', [CalendarFeedController::class, 'index']);
         Route::post('/calendar-feeds', [CalendarFeedController::class, 'store']);
         Route::delete('/calendar-feeds/{calendarFeed}', [CalendarFeedController::class, 'destroy']);
+
+        Route::get('/assistant-links', [AssistantLinkController::class, 'index']);
+        Route::post('/assistant-links', [AssistantLinkController::class, 'store']);
+        Route::delete('/assistant-links/{assistantLink}', [AssistantLinkController::class, 'destroy']);
 
         Route::apiResource('calendar-subscriptions', CalendarSubscriptionController::class)->except('show');
         Route::post('/calendar-subscriptions/{calendarSubscription}/sync', [CalendarSubscriptionController::class, 'sync'])->middleware('throttle:10,1');

@@ -6,7 +6,7 @@ use App\Http\Resources\ListItemResource;
 use App\Models\GroceryItem;
 use App\Models\GroceryList;
 use App\Models\ListItem;
-use App\Services\GroceryItemMatcher;
+use App\Services\QuickAdd;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,7 +18,7 @@ class ListItemController extends ApiController
      * lands on its store; a new one goes to "Either" unless a store is given,
      * and then it remembers that store next time.
      */
-    public function store(Request $request, GroceryList $list, GroceryItemMatcher $matcher): JsonResponse
+    public function store(Request $request, GroceryList $list, QuickAdd $quickAdd): JsonResponse
     {
         $householdId = $this->household()->id;
 
@@ -34,38 +34,15 @@ class ListItemController extends ApiController
 
         $item = isset($data['grocery_item_id'])
             ? GroceryItem::query()->findOrFail($data['grocery_item_id'])
-            : $matcher->findOrCreate($data['name']);
+            : $data['name'];
 
-        if (! empty($data['store_id']) && ! $item->default_store_id) {
-            $item->update(['default_store_id' => $data['store_id']]);
-        }
+        [$listItem, $already] = $quickAdd->add($list, $item, $this->member(), $data['source'] ?? 'manual', $data);
 
-        // Already on this list and not bought yet: don't add a second row.
-        $existing = $list->items()
-            ->where('grocery_item_id', $item->id)
-            ->where('status', 'needed')
-            ->first();
+        $resource = new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy']));
 
-        if ($existing) {
-            return (new ListItemResource($existing->load(['groceryItem', 'list', 'addedBy'])))
-                ->additional(['already_on_list' => true])
-                ->response();
-        }
-
-        $listItem = $list->items()->create([
-            'grocery_item_id' => $item->id,
-            'store_id' => $data['store_id'] ?? $item->default_store_id,
-            'qty' => $data['qty'] ?? null,
-            'unit' => $data['unit'] ?? null,
-            'note' => $data['note'] ?? null,
-            'status' => 'needed',
-            'source' => $data['source'] ?? 'manual',
-            'added_by_membership_id' => $this->member()->id,
-        ]);
-
-        return (new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy'])))
-            ->response()
-            ->setStatusCode(201);
+        return $already
+            ? $resource->additional(['already_on_list' => true])->response()
+            : $resource->response()->setStatusCode(201);
     }
 
     /**

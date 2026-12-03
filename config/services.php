@@ -40,4 +40,10 @@ return [
         'client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('APPLE_CLIENT_IDS', ''))))),
     ],
 
+    // The private Alexa skill. skill_ids (comma-separated) limits requests to your own skill; ca_file is only for tests.
+    'alexa' => [
+        'skill_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('ALEXA_SKILL_IDS', ''))))),
+        'ca_file' => env('ALEXA_CA_FILE'),
+    ],
+
 ];
