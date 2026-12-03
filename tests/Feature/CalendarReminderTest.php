@@ -73,6 +73,8 @@ class CalendarReminderTest extends TestCase
         $this->artisan('parsonage:send-calendar-reminders')->assertSuccessful();
 
         Http::assertSentCount(5);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.telnyx.com/v2/messages'
+            && $request['use_profile_webhooks'] === false);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://api.telnyx.com/v2/email_messages'
             && $request['to'] === [$user->email] && str_contains($request['text_body'], 'All-day break')
             && $request->hasHeader('Authorization', 'Bearer test-key'));
