@@ -17,6 +17,19 @@ class Membership extends Model
 
     protected $fillable = ['household_id', 'user_id', 'name', 'role', 'color'];
 
+    protected $hidden = ['reminder_phone', 'reminder_sms_opted_in_at'];
+
+    protected function casts(): array
+    {
+        return [
+            'reminder_phone' => 'encrypted',
+            'reminder_sms' => 'boolean',
+            'reminder_sms_opted_in_at' => 'datetime',
+            'reminder_email' => 'boolean',
+            'reminder_minutes' => 'integer',
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

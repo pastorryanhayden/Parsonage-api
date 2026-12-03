@@ -14,6 +14,13 @@ return [
     |
     */
 
+    'telnyx' => [
+        'key' => env('TELNYX_API_KEY'),
+        'sms_from' => env('TELNYX_SMS_FROM'),
+        'email_from' => env('TELNYX_EMAIL_FROM'),
+        'household_ids' => array_values(array_filter(array_map('intval', explode(',', (string) env('TELNYX_REMINDER_HOUSEHOLD_IDS', ''))))),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

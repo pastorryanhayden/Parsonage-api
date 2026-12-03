@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\MemberController;
 use App\Http\Controllers\Api\NamedCalendarController;
 use App\Http\Controllers\Api\PasswordAuthController;
 use App\Http\Controllers\Api\RecipeController;
+use App\Http\Controllers\Api\ReminderSettingsController;
 use App\Http\Controllers\Api\SectionController;
 use App\Http\Controllers\Api\ShoppingController;
 use App\Http\Controllers\Api\StoreController;
@@ -69,6 +70,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Everything else is scoped to the current family (X-Household-Id, or your first).
     Route::middleware('household')->group(function () {
         Route::get('/household', [HouseholdController::class, 'show']);
+        Route::get('/reminder-settings', [ReminderSettingsController::class, 'show']);
+        Route::put('/reminder-settings', [ReminderSettingsController::class, 'update'])->middleware('throttle:10,1');
         Route::patch('/household', [HouseholdController::class, 'update']);
 
         Route::apiResource('members', MemberController::class)->except('show');
