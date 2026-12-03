@@ -13,7 +13,22 @@ export interface User {
   id: number
   name: string
   email: string | null
+  email_verified: boolean
+  /** Can sign in with email and password. */
+  has_password: boolean
+  /** Has signed in with Apple. */
+  has_apple: boolean
+  two_factor_enabled: boolean
   memberships: UserMembership[]
+}
+
+/** What /auth/login answers: a signed-in token, or a two-factor challenge to answer with a code. */
+export type PasswordSignIn = { token: string; user: User } | { two_factor: true; challenge: string; expires_in: number }
+
+export interface TwoFactorSetup {
+  secret: string
+  otpauth_url: string
+  qr_svg: string
 }
 
 export interface Member {

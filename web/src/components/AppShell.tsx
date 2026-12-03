@@ -1,5 +1,5 @@
-import { NavLink, Outlet } from 'react-router'
-import { CalendarDays, ChevronDown, Home, LogOut, ShoppingCart, Users, UtensilsCrossed } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router'
+import { CalendarDays, ChevronDown, Home, LogOut, ShieldCheck, ShoppingCart, Users, UtensilsCrossed } from 'lucide-react'
 
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -81,6 +81,12 @@ export function AppShell() {
                 </>
               )}
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/account">
+                  <ShieldCheck />
+                  Your account
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void signOut()}>
                 <LogOut />
                 Sign out

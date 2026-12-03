@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AlexaController;
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AssistantLinkController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarFeedController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\ListItemController;
 use App\Http\Controllers\Api\MealPlanController;
 use App\Http\Controllers\Api\MemberController;
 use App\Http\Controllers\Api\NamedCalendarController;
+use App\Http\Controllers\Api\PasswordAuthController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\SectionController;
 use App\Http\Controllers\Api\ShoppingController;
@@ -25,6 +27,16 @@ use App\Http\Middleware\VerifyAlexaRequest;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/apple', [AuthController::class, 'apple'])->middleware('throttle:10,1');
+
+// Email and password, with an authenticator code when two-factor is on.
+Route::post('/auth/login', [PasswordAuthController::class, 'login'])->middleware('throttle:password-sign-in');
+Route::post('/auth/two-factor', [PasswordAuthController::class, 'twoFactor'])->middleware('throttle:two-factor');
+Route::post('/auth/register', [PasswordAuthController::class, 'register'])->middleware('throttle:account-emails');
+Route::post('/auth/forgot-password', [PasswordAuthController::class, 'forgotPassword'])->middleware('throttle:account-emails');
+Route::post('/auth/reset-password', [PasswordAuthController::class, 'resetPassword'])->middleware('throttle:account-emails');
+Route::get('/auth/verify-email/{id}/{hash}', [PasswordAuthController::class, 'verifyEmail'])
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
 
 // A private calendar link for Apple, Google or Outlook Calendar. The token is the key.
 Route::get('/ical/{token}.ics', IcalController::class)
@@ -39,6 +51,16 @@ Route::post('/alexa/{token}', AlexaController::class)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+    // Your own sign-in settings.
+    Route::patch('/account', [AccountController::class, 'update']);
+    Route::put('/account/password', [AccountController::class, 'password'])->middleware('throttle:account-codes');
+    Route::post('/account/email/verification', [AccountController::class, 'resendVerification'])->middleware('throttle:account-emails');
+    Route::get('/account/two-factor', [AccountController::class, 'twoFactorStatus']);
+    Route::post('/account/two-factor', [AccountController::class, 'enableTwoFactor'])->middleware('throttle:account-codes');
+    Route::post('/account/two-factor/confirm', [AccountController::class, 'confirmTwoFactor'])->middleware('throttle:account-codes');
+    Route::post('/account/two-factor/recovery-codes', [AccountController::class, 'recoveryCodes'])->middleware('throttle:account-codes');
+    Route::delete('/account/two-factor', [AccountController::class, 'disableTwoFactor'])->middleware('throttle:account-codes');
 
     // Joining or starting a family happens before you belong to one.
     Route::post('/households', [HouseholdController::class, 'store']);

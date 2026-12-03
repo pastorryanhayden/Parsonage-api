@@ -24,6 +24,11 @@ class IssueToken extends Command
             ['name' => $this->option('name') ?: strtok($email, '@')],
         );
 
+        // Someone with shell access to the server vouches for this address.
+        if ($user->wasRecentlyCreated) {
+            $user->markEmailAsVerified();
+        }
+
         $this->line($user->createToken($this->option('device'))->plainTextToken);
 
         return self::SUCCESS;

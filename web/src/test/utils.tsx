@@ -60,6 +60,10 @@ export const ryan: User = {
   id: 1,
   name: 'Ryan',
   email: 'ryan@example.com',
+  email_verified: true,
+  has_password: false,
+  has_apple: true,
+  two_factor_enabled: false,
   memberships: [{ id: 10, role: 'owner', color: '#2F6FDE', household: { id: 5, name: 'The Haydens' } }],
 }
 

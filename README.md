@@ -51,12 +51,46 @@ VITE_APPLE_SERVICES_ID=com.example.parsonage.web
 ```
 
 `VITE_` settings are read at build time, so rebuild after changing them. Until they're set, the
-sign-in page takes a token from `php artisan parsonage:token`.
+sign-in page offers email and password, and still takes a token from `php artisan parsonage:token`.
+
+### Email (password resets and email confirmation)
+
+Password reset links and "confirm your email" links go out by email, so production needs a
+mailer in `.env`. Any SMTP service works (Postmark, Mailgun, Amazon SES, Resend, or a Gmail or
+Fastmail app password):
+
+```sh
+APP_URL=https://parsonage.haydenindustries.com   # links in emails are built from this
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtps            # or leave null for STARTTLS on port 587
+MAIL_HOST=smtp.example.com
+MAIL_PORT=465
+MAIL_USERNAME=...
+MAIL_PASSWORD=...
+MAIL_FROM_ADDRESS=parsonage@haydenindustries.com
+MAIL_FROM_NAME=Parsonage
+```
+
+With `MAIL_MAILER=log`, emails land in `storage/logs/laravel.log` instead, which is fine for
+testing. Signing up still works if mail isn't set up; the confirmation email just doesn't go.
 
 ## How it's organized
 
 - **Sign-in:** `POST /api/auth/apple` takes Apple's identity token from the app, checks it
-  against Apple's keys and returns a Sanctum token. No passwords.
+  against Apple's keys and returns a Sanctum token. `POST /api/auth/login` takes an email and
+  password instead. Either way the app gets the same kind of token.
+- **Two-factor:** per person, for password sign-in. Turned on from Your account in the web app
+  (`POST /api/account/two-factor`, then `/confirm` with a code from the authenticator app). With
+  it on, `/api/auth/login` answers with a five-minute `challenge` instead of a token, and
+  `POST /api/auth/two-factor` with the challenge and a 6-digit `code` (or a `recovery_code`)
+  returns the token. A code can't be used twice, a challenge dies after five wrong codes, the
+  secret is encrypted with `APP_KEY`, and the eight recovery codes are stored only as hashes.
+  Sign in with Apple doesn't ask for our code, since Apple accounts have Apple's own two-factor.
+- **Passwords:** at least 10 characters (and, in production, not in a known breach). An
+  account that only used Apple can add a password from Your account. Sign-in is limited to
+  five tries a minute per email. Changing or resetting a password signs out other devices.
+  An Apple sign-in only joins an existing password account once that account's email is
+  confirmed.
 - **Families:** `POST /api/households` starts a family (Walmart walked back to front, Aldi
   front to back, sections from the family's Cozi headings, a Groceries list).
   `POST /api/invitations` makes an invite code; `POST /api/invitations/{code}/accept` joins.
@@ -94,6 +128,16 @@ sign-in page takes a token from `php artisan parsonage:token`.
 | Method | Path | What it does |
 | --- | --- | --- |
 | POST | /api/auth/apple | Sign in with Apple, get a token |
+| POST | /api/auth/register | Make an account with email and password (and `invite_code` to join a family) |
+| POST | /api/auth/login | Email and password: a token, or a two-factor challenge |
+| POST | /api/auth/two-factor | Challenge plus `code` or `recovery_code`: a token |
+| POST | /api/auth/forgot-password | Email a reset link |
+| POST | /api/auth/reset-password | Set a new password from the link |
+| PATCH | /api/account | Your name and email |
+| PUT | /api/account/password | Add or change your password |
+| GET, POST, DELETE | /api/account/two-factor | Two-factor status, start setup, turn off |
+| POST | /api/account/two-factor/confirm | Finish setup with a code; returns recovery codes |
+| POST | /api/account/two-factor/recovery-codes | Replace the recovery codes |
 | GET | /api/me | You and your families |
 | POST | /api/auth/logout | Revoke this token |
 | POST | /api/households | Start a family |

@@ -5,8 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Resources\HouseholdResource;
 use App\Http\Resources\MembershipResource;
 use App\Models\Invitation;
-use App\Models\Membership;
-use App\Services\HouseholdSetup;
+use App\Services\JoinFamily;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -44,44 +43,24 @@ class InvitationController extends ApiController
     }
 
     /** Join a family with a code. Not household-scoped: the joiner isn't a member yet. */
-    public function accept(Request $request, string $code): JsonResponse
+    public function accept(Request $request, string $code, JoinFamily $families): JsonResponse
     {
-        $invitation = Invitation::withoutGlobalScopes()
-            ->where('code', Str::upper(trim($code)))
-            ->first();
+        $invitation = $families->findOpen($code);
 
-        if (! $invitation || ! $invitation->isOpen()) {
+        if (! $invitation) {
             return response()->json(['message' => 'That invite code isn\'t valid anymore.'], 404);
         }
 
         $user = $request->user();
 
-        $alreadyMember = Membership::withoutGlobalScopes()
-            ->where('household_id', $invitation->household_id)
-            ->where('user_id', $user->id)
-            ->exists();
-
-        if ($alreadyMember) {
+        if ($families->alreadyMember($invitation, $user)) {
             return response()->json(['message' => 'You\'re already in this family.'], 409);
         }
 
-        $household = $invitation->household;
-
-        $membership = Membership::create([
-            'household_id' => $household->id,
-            'user_id' => $user->id,
-            'name' => $request->string('name')->toString() ?: $user->name,
-            'role' => $invitation->role,
-            'color' => HouseholdSetup::nextColor($household),
-        ]);
-
-        $invitation->update([
-            'accepted_at' => now(),
-            'accepted_by_membership_id' => $membership->id,
-        ]);
+        $membership = $families->join($invitation, $user, $request->string('name')->toString());
 
         return response()->json([
-            'household' => new HouseholdResource($household->load(['memberships', 'stores', 'sections'])),
+            'household' => new HouseholdResource($invitation->household->load(['memberships', 'stores', 'sections'])),
             'membership' => new MembershipResource($membership),
         ], 201);
     }
