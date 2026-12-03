@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Resources\MealPlanEntryResource;
 use App\Models\GroceryList;
 use App\Models\MealPlanEntry;
+use App\Services\Calendar\Occurrences;
 use App\Services\ListBuilder;
+use App\Services\Meals\DinnerTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,15 +15,21 @@ use Illuminate\Validation\Rule;
 
 class MealPlanController extends ApiController
 {
-    /** The week view: ?start=2026-12-06&days=7 (defaults to today, 7 days). */
-    public function index(Request $request): JsonResponse
+    /**
+     * The week view: ?start=2026-12-06&days=7 (defaults to today, 7 days).
+     * Each day also lists calendar events at dinnertime, unless that night
+     * is already marked out, so the app can offer to mark it.
+     */
+    public function index(Request $request, Occurrences $occurrences, DinnerTime $dinner): JsonResponse
     {
+        $tz = $this->household()->timezone ?: 'America/Chicago';
+
         $data = $request->validate([
             'start' => ['nullable', 'date_format:Y-m-d'],
             'days' => ['nullable', 'integer', 'min:1', 'max:42'],
         ]);
 
-        $start = CarbonImmutable::parse($data['start'] ?? now()->toDateString());
+        $start = CarbonImmutable::parse($data['start'] ?? CarbonImmutable::now($tz)->toDateString());
         $end = $start->addDays(($data['days'] ?? 7) - 1);
 
         $entries = MealPlanEntry::query()
@@ -31,38 +39,49 @@ class MealPlanController extends ApiController
             ->get()
             ->groupBy(fn ($e) => $e->date->toDateString());
 
+        $events = $occurrences->between($start, $end, $tz);
+
         $days = [];
         for ($day = $start; $day->lte($end); $day = $day->addDay()) {
             $date = $day->toDateString();
+            $meals = $entries->get($date, collect())->values();
             $days[] = [
                 'date' => $date,
                 'weekday' => $day->format('l'),
-                'meals' => MealPlanEntryResource::collection($entries->get($date, collect())->values()),
+                'meals' => MealPlanEntryResource::collection($meals),
+                'dinner_events' => $dinner->suggestions($meals, $events, $date, $tz),
             ];
         }
 
         return response()->json(['start' => $start->toDateString(), 'end' => $end->toDateString(), 'days' => $days]);
     }
 
-    /** Fill or swap a night: a recipe, or free text like "leftovers" or "at church". */
+    /**
+     * Fill or swap a night: a recipe, free text like "leftovers", or
+     * kind=out for no meal at home, with an optional note like "Christmas party".
+     */
     public function upsert(Request $request, string $date): MealPlanEntryResource
     {
         $request->merge(['date' => $date]);
+        $out = $request->input('kind') === MealPlanEntry::KIND_OUT;
 
         $data = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'meal' => ['nullable', Rule::in(['dinner', 'lunch', 'breakfast'])],
-            'recipe_id' => ['nullable', 'required_without:text', 'integer', Rule::exists('recipes', 'id')->where('household_id', $this->household()->id)],
-            'text' => ['nullable', 'required_without:recipe_id', 'string', 'max:150'],
+            'kind' => ['nullable', Rule::in([MealPlanEntry::KIND_MEAL, MealPlanEntry::KIND_OUT])],
+            'recipe_id' => ['nullable', Rule::requiredIf(! $out && ! $request->filled('text')), 'integer', Rule::exists('recipes', 'id')->where('household_id', $this->household()->id)],
+            'text' => ['nullable', Rule::requiredIf(! $out && ! $request->filled('recipe_id')), 'string', 'max:150'],
             'servings' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $entry = MealPlanEntry::query()->updateOrCreate(
             ['household_id' => $this->household()->id, 'date' => $data['date'], 'meal' => $data['meal'] ?? 'dinner'],
             [
-                'recipe_id' => $data['recipe_id'] ?? null,
-                'text' => $data['text'] ?? null,
-                'servings' => $data['servings'] ?? null,
+                'kind' => $out ? MealPlanEntry::KIND_OUT : MealPlanEntry::KIND_MEAL,
+                // A night out has no recipe to shop for; its text is just a note.
+                'recipe_id' => $out ? null : ($data['recipe_id'] ?? null),
+                'text' => isset($data['text']) ? trim($data['text']) : null,
+                'servings' => $out ? null : ($data['servings'] ?? null),
             ],
         );
 

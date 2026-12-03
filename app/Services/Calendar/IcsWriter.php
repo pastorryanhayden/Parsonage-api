@@ -103,7 +103,7 @@ class IcsWriter
         }
     }
 
-    /** Dinners show as all-day "free" entries so they never block anyone's time. */
+    /** Meals, and meals out, show as all-day "free" entries so they never block anyone's time. */
     private function addMeals(VCalendar $calendar, Household $household, string $tz): void
     {
         $today = CarbonImmutable::now($tz)->startOfDay();
@@ -116,9 +116,15 @@ class IcsWriter
             ->get();
 
         foreach ($entries as $entry) {
-            $what = $entry->recipe?->name ?? $entry->text;
-            if (! $what) {
-                continue;
+            if ($entry->isOut()) {
+                // "Dinner out: Christmas party", or just "Dinner out".
+                $summary = ucfirst($entry->meal).' out'.($entry->text ? ': '.$entry->text : '');
+            } else {
+                $what = $entry->recipe?->name ?? $entry->text;
+                if (! $what) {
+                    continue;
+                }
+                $summary = ucfirst($entry->meal).': '.$what;
             }
 
             $date = CarbonImmutable::parse($entry->date->toDateString());
@@ -126,7 +132,7 @@ class IcsWriter
             $vevent = $calendar->add('VEVENT', [
                 'UID' => "meal-{$entry->id}@parsonage",
                 'DTSTAMP' => ($entry->updated_at ?? now())->utc()->toDateTime(),
-                'SUMMARY' => ucfirst($entry->meal).': '.$what,
+                'SUMMARY' => $summary,
                 'TRANSP' => 'TRANSPARENT',
                 'CATEGORIES' => 'Meals',
             ]);

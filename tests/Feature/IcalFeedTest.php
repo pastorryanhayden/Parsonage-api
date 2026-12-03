@@ -24,6 +24,8 @@ class IcalFeedTest extends TestCase
         $this->deleteJson("/api/events/{$piano}?date=2026-12-08")->assertNoContent();
         $this->postJson('/api/events', ['title' => 'Christmas break', 'start_date' => '2026-12-21', 'end_date' => '2027-01-02'])->assertCreated();
         $this->putJson('/api/meal-plan/2026-12-03', ['text' => 'Chili'])->assertCreated();
+        $this->putJson('/api/meal-plan/2026-12-04', ['kind' => 'out', 'text' => 'Christmas party'])->assertCreated();
+        $this->putJson('/api/meal-plan/2026-12-05', ['meal' => 'lunch', 'text' => 'Sandwiches'])->assertCreated();
 
         $feed = $this->postJson('/api/calendar-feeds')->assertCreated()
             ->assertJsonPath('name', 'Whole family')
@@ -51,6 +53,8 @@ class IcalFeedTest extends TestCase
         $this->assertSame('20270103', $events['Christmas break']->DTEND->getValue());
 
         $this->assertSame('TRANSPARENT', (string) $events['Dinner: Chili']->TRANSP);
+        $this->assertTrue($events->has('Dinner out: Christmas party'));
+        $this->assertTrue($events->has('Lunch: Sandwiches'));
 
         // Calendar apps expanding the feed land on the same local times.
         $expanded = $calendar->expand(new \DateTime('2026-12-01'), new \DateTime('2026-12-31'));

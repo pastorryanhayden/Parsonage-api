@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Resources\MealPlanEntryResource;
 use App\Models\MealPlanEntry;
 use App\Services\Calendar\Occurrences;
+use App\Services\Meals\DinnerTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,8 +13,8 @@ use Illuminate\Validation\Rule;
 
 class WeekController extends ApiController
 {
-    /** The home screen: each day's events and dinner together. ?start=2026-12-06&days=7&member_id=3 */
-    public function __invoke(Request $request, Occurrences $occurrences): JsonResponse
+    /** The home screen: each day's events and dinner together, plus events at dinnertime. ?start=2026-12-06&days=7&member_id=3 */
+    public function __invoke(Request $request, Occurrences $occurrences, DinnerTime $dinner): JsonResponse
     {
         $tz = $this->household()->timezone ?: 'America/Chicago';
 
@@ -37,12 +38,14 @@ class WeekController extends ApiController
         $days = [];
         for ($day = $start; $day->lte($end); $day = $day->addDay()) {
             $date = $day->toDateString();
+            $dayMeals = $meals->get($date, collect())->values();
 
             $days[] = [
                 'date' => $date,
                 'weekday' => $day->format('l'),
                 'events' => $events->filter(fn ($o) => $o['date'] <= $date && $o['end_date'] >= $date)->values(),
-                'meals' => MealPlanEntryResource::collection($meals->get($date, collect())->values()),
+                'meals' => MealPlanEntryResource::collection($dayMeals),
+                'dinner_events' => $dinner->suggestions($dayMeals, $events, $date, $tz),
             ];
         }
 

@@ -5,7 +5,7 @@ import { amount } from '@/components/groceries/ItemRow'
 import { byDay } from '@/pages/CalendarPage'
 import { move } from '@/pages/FamilyPage'
 import { formToInput, recipeToForm } from '@/pages/RecipeEditPage'
-import { mealLabel } from '@/pages/WeekPage'
+import { dinnerEventLabel, mealLabel } from '@/lib/meals'
 import type { CalendarEvent, Occurrence } from '@/lib/types'
 
 describe('event form', () => {
@@ -89,9 +89,19 @@ describe('small helpers', () => {
   it('labels a dinner by recipe or free text', () => {
     expect(mealLabel(undefined)).toBeNull()
     expect(
-      mealLabel({ id: 1, date: '2026-12-08', meal: 'dinner', recipe: { id: 3, name: 'Tacos', kind: 'full' }, text: null, servings: null }),
+      mealLabel({ id: 1, date: '2026-12-08', meal: 'dinner', kind: 'meal', recipe: { id: 3, name: 'Tacos', kind: 'full' }, text: null, servings: null }),
     ).toBe('Tacos')
-    expect(mealLabel({ id: 2, date: '2026-12-09', meal: 'dinner', recipe: null, text: 'Leftovers', servings: null })).toBe('Leftovers')
+    expect(mealLabel({ id: 2, date: '2026-12-09', meal: 'dinner', kind: 'meal', recipe: null, text: 'Leftovers', servings: null })).toBe('Leftovers')
+  })
+
+  it('labels a meal out with its note, or plainly without one', () => {
+    const out = { id: 3, date: '2026-12-03', meal: 'dinner' as const, kind: 'out' as const, recipe: null, servings: null }
+    expect(mealLabel({ ...out, text: 'Christmas party' })).toBe('Out: Christmas party')
+    expect(mealLabel({ ...out, text: null })).toBe('Eating out')
+  })
+
+  it('reads an event at dinnertime in the family’s own clock', () => {
+    expect(dinnerEventLabel({ event_id: 9, title: 'Christmas party', starts_at: '2026-12-03T18:00:00-06:00' })).toBe('Christmas party at 6 PM')
   })
 
   it('turns the recipe form into the API shape, skipping blank rows', () => {

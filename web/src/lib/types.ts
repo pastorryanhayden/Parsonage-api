@@ -113,19 +113,33 @@ export interface Recipe {
   ingredients?: Ingredient[]
 }
 
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner'
+
+/** meal: a recipe or free text. out: no meal at home (a party, eating out); text is an optional note. */
+export type MealKind = 'meal' | 'out'
+
 export interface MealPlanEntry {
   id: number
   date: string
-  meal: 'dinner' | 'lunch' | 'breakfast'
+  meal: MealSlot
+  kind: MealKind
   recipe: { id: number; name: string; kind: 'full' | 'quick' } | null
   text: string | null
   servings: number | null
+}
+
+/** A calendar event at dinnertime, offered as a reason to mark the night out. */
+export interface DinnerEvent {
+  event_id: number
+  title: string
+  starts_at: string
 }
 
 export interface MealPlanDay {
   date: string
   weekday: string
   meals: MealPlanEntry[]
+  dinner_events: DinnerEvent[]
 }
 
 export interface MealPlan {
@@ -137,6 +151,7 @@ export interface MealPlan {
 export interface BuildListResult {
   list_id: number
   meals: number
+  nights_out: number
   added: number
   merged: number
   pantry_check: number
@@ -191,6 +206,7 @@ export interface WeekDay {
   weekday: string
   events: Occurrence[]
   meals: MealPlanEntry[]
+  dinner_events: DinnerEvent[]
 }
 
 export interface Week {
