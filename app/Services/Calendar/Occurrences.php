@@ -25,12 +25,13 @@ class Occurrences
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function between(CarbonImmutable $firstDay, CarbonImmutable $lastDay, string $tz, ?int $memberId = null, ?int $calendarId = null): Collection
+    public function between(CarbonImmutable $firstDay, CarbonImmutable $lastDay, string $tz, ?int $memberId = null, ?int $calendarId = null, ?int $householdId = null): Collection
     {
         $from = CarbonImmutable::parse($firstDay->toDateString(), $tz);
         $to = CarbonImmutable::parse($lastDay->toDateString(), $tz)->addDay();
 
         $query = Event::query()
+            ->when($householdId, fn ($q) => $q->where('household_id', $householdId))
             ->with(['members', 'subscription.member', 'namedCalendar'])
             ->when($calendarId, fn ($q) => $q->where('named_calendar_id', $calendarId))
             ->where(fn (Builder $q) => $q

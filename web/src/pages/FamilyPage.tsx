@@ -19,6 +19,7 @@ import {
 } from '@/hooks/queries'
 import { useFamily } from '@/hooks/useFamily'
 import { AssistantsCard } from '@/components/AssistantsCard'
+import { CalendarReminderCard } from '@/components/CalendarReminderCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,6 +39,7 @@ export function FamilyPage() {
       <PageHeader title="Family" subtitle={household.name} />
       <div className="grid gap-4">
         <MembersCard />
+        <CalendarReminderCard householdId={household.id} />
         {canManage && <InviteCard />}
         <StoresCard />
         <SectionsCard />
