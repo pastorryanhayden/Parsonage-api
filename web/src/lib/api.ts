@@ -117,10 +117,13 @@ export async function api<T = unknown>(path: string, options: RequestOptions = {
   return data as T
 }
 
-/** Laravel resources wrap single records and collections in { data }. */
+/**
+ * A Laravel resource response. The API turns resource wrapping off
+ * (JsonResource::withoutWrapping, which the iPhone app relies on), so records
+ * and collections arrive bare, not inside { data }.
+ */
 export async function apiData<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const result = await api<{ data: T }>(path, options)
-  return result.data
+  return api<T>(path, options)
 }
 
 export function errorMessage(error: unknown): string {

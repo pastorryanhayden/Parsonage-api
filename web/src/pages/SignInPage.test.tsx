@@ -11,7 +11,7 @@ describe('signing in', () => {
   it('signs in with a token and lands a new person on family setup', async () => {
     const { calls } = mockApi({
       'GET /me': (call) =>
-        call.headers.Authorization === 'Bearer 1|good' ? { data: { ...ryan, memberships: [] } } : json({ message: 'Unauthenticated.' }, 401),
+        call.headers.Authorization === 'Bearer 1|good' ? { ...ryan, memberships: [] } : json({ message: 'Unauthenticated.' }, 401),
     })
     renderApp(<App />, { route: '/sign-in' })
 

@@ -42,13 +42,13 @@ const walmartRun: StoreRun = {
 function setup() {
   signedIn()
   return mockApi({
-    'GET /me': () => ({ data: ryan }),
-    'GET /household': () => ({ data: haydens }),
-    'GET /lists': () => ({ data: [{ id: 1, name: 'Groceries', kind: 'groceries', owner_membership_id: null, archived_at: null }] }),
-    'GET /pantry-check': () => ({ data: [] }),
+    'GET /me': () => ryan,
+    'GET /household': () => haydens,
+    'GET /lists': () => [{ id: 1, name: 'Groceries', kind: 'groceries', owner_membership_id: null, archived_at: null }],
+    'GET /pantry-check': () => [],
     'GET /stores/:id/run': () => walmartRun,
-    'PATCH /list-items/:id': (call) => ({ data: { ...item(1, 'Milk'), ...(call.body as object) } }),
-    'PATCH /grocery-items/:id': (call) => ({ data: { id: 103, name: 'Bananas', ...(call.body as object) } }),
+    'PATCH /list-items/:id': (call) => ({ ...item(1, 'Milk'), ...(call.body as object) }),
+    'PATCH /grocery-items/:id': (call) => ({ id: 103, name: 'Bananas', ...(call.body as object) }),
   })
 }
 
