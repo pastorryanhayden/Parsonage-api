@@ -17,6 +17,7 @@ class HouseholdController extends ApiController
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'your_name' => ['nullable', 'string', 'max:100'],
+            'timezone' => ['nullable', 'timezone:all'],
             'stores' => ['nullable', 'array', 'min:1'],
             'stores.*.name' => ['required', 'string', 'max:60'],
             'stores.*.walk_from' => ['nullable', Rule::in(['front', 'back'])],
@@ -31,6 +32,10 @@ class HouseholdController extends ApiController
             $data['sections'] ?? null,
             $data['your_name'] ?? null,
         );
+
+        if (! empty($data['timezone'])) {
+            $membership->household->update(['timezone' => $data['timezone']]);
+        }
 
         $household = $membership->household->load(['memberships', 'stores', 'sections']);
 
@@ -50,7 +55,8 @@ class HouseholdController extends ApiController
         $this->requireManager();
 
         $this->household()->update($request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => ['sometimes', 'string', 'max:100'],
+            'timezone' => ['sometimes', 'timezone:all'],
         ]));
 
         return $this->show();
