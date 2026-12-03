@@ -15,20 +15,29 @@ use Illuminate\Support\Facades\DB;
  * pantry check, and add the rest with each item's default store.
  *
  * Re-running replaces the earlier plan items that haven't gone in the cart,
- * so swapping a night and rebuilding fixes the list.
+ * so swapping a night and rebuilding fixes the list. Nights marked out
+ * (a party, eating out) are skipped.
  */
 class ListBuilder
 {
     /**
-     * @return array{meals: int, added: int, merged: int, pantry_check: int, skipped: int, replaced: int, summary: string}
+     * @return array{meals: int, nights_out: int, added: int, merged: int, pantry_check: int, skipped: int, replaced: int, summary: string}
      */
     public function build(GroceryList $list, CarbonInterface $from, CarbonInterface $to, ?Membership $by = null): array
     {
+        $range = [$from->toDateString(), $to->toDateString()];
+
         $entries = MealPlanEntry::query()
-            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->whereBetween('date', $range)
+            ->where('kind', '!=', MealPlanEntry::KIND_OUT)
             ->whereNotNull('recipe_id')
             ->with('recipe.ingredients.groceryItem')
             ->get();
+
+        $nightsOut = MealPlanEntry::query()
+            ->whereBetween('date', $range)
+            ->where('kind', MealPlanEntry::KIND_OUT)
+            ->count();
 
         $lines = [];
         $merged = 0;
@@ -61,7 +70,7 @@ class ListBuilder
             }
         }
 
-        return DB::transaction(function () use ($list, $lines, $merged, $entries, $by) {
+        return DB::transaction(function () use ($list, $lines, $merged, $entries, $nightsOut, $by) {
             $replaced = $list->items()
                 ->where('source', 'plan')
                 ->whereIn('status', ['needed', 'pantry_check'])
@@ -102,12 +111,13 @@ class ListBuilder
 
             return [
                 'meals' => $entries->count(),
+                'nights_out' => $nightsOut,
                 'added' => $added,
                 'merged' => $merged,
                 'pantry_check' => $pantry,
                 'skipped' => $skipped,
                 'replaced' => $replaced,
-                'summary' => $this->summary($added, $merged, $pantry, $skipped),
+                'summary' => $this->summary($added, $merged, $pantry, $skipped, $nightsOut),
             ];
         });
     }
@@ -117,7 +127,7 @@ class ListBuilder
         return ($a === null && $b === null) ? null : round(($a ?? 0) + ($b ?? 0), 3);
     }
 
-    private function summary(int $added, int $merged, int $pantry, int $skipped): string
+    private function summary(int $added, int $merged, int $pantry, int $skipped, int $nightsOut = 0): string
     {
         $parts = ["{$added} ".($added === 1 ? 'item' : 'items').' added'];
 
@@ -131,6 +141,12 @@ class ListBuilder
             $parts[] = "{$skipped} already on the list";
         }
 
-        return ucfirst(implode(', ', $parts)).'.';
+        $summary = ucfirst(implode(', ', $parts)).'.';
+
+        if ($nightsOut) {
+            $summary .= " Skipped {$nightsOut} ".($nightsOut === 1 ? 'night' : 'nights').' out.';
+        }
+
+        return $summary;
     }
 }

@@ -106,6 +106,9 @@ class AlexaSkillTest extends TestCase
         $this->assertSame('Nothing is planned for dinner tomorrow.', $this->says($this->intent('WhatsForDinnerIntent', ['date' => '2026-12-05'])));
         $this->assertSame('Dinner on Monday, December 7 is Tacos.', $this->says($this->intent('WhatsForDinnerIntent', ['date' => '2026-12-07'])));
         $this->assertSame('Dinners that week: Monday, Tacos.', $this->says($this->intent('WhatsForDinnerIntent', ['date' => '2026-W50'])));
+
+        $this->putJson('/api/meal-plan/2026-12-04', ['kind' => 'out', 'text' => 'Christmas party'])->assertOk();
+        $this->assertSame("You're eating out for dinner today: Christmas party.", $this->says($this->intent('WhatsForDinnerIntent')));
     }
 
     public function test_whats_on_the_calendar(): void

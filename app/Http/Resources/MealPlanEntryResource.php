@@ -13,6 +13,7 @@ class MealPlanEntryResource extends JsonResource
             'id' => $this->id,
             'date' => $this->date->toDateString(),
             'meal' => $this->meal,
+            'kind' => $this->kind,
             'recipe' => $this->recipe ? ['id' => $this->recipe->id, 'name' => $this->recipe->name, 'kind' => $this->recipe->kind] : null,
             'text' => $this->text,
             'servings' => $this->servings,

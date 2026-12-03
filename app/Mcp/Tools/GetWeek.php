@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Models\MealPlanEntry;
 use App\Models\Membership;
 use App\Services\Calendar\WeekView;
 use Carbon\CarbonImmutable;
@@ -31,7 +32,7 @@ class GetWeek extends FamilyTool
         $result['days'] = array_map(fn ($day) => [
             'date' => $day['date'],
             'weekday' => $day['weekday'],
-            'dinner' => collect($day['meals'])->map(fn ($m) => ($m['meal'] === 'dinner' ? '' : $m['meal'].': ').($m['recipe']['name'] ?? $m['text']))->join('; ') ?: null,
+            'dinner' => collect($day['meals'])->map(fn ($m) => ($m['meal'] === 'dinner' ? '' : $m['meal'].': ').MealPlanEntry::describe($m))->join('; ') ?: null,
             'events' => $day['events']->map(fn ($e) => array_filter([
                 'title' => $e['title'],
                 'time' => $e['all_day'] ? 'all day' : CarbonImmutable::parse($e['starts_at'])->format('g:i A')

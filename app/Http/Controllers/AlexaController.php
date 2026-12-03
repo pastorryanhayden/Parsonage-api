@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ListItem;
+use App\Models\MealPlanEntry;
 use App\Models\Store;
 use App\Services\Calendar\WeekView;
 use App\Services\QuickAdd;
@@ -131,14 +132,16 @@ class AlexaController extends Controller
         [$start, $days, $label] = $this->range($date, maxDays: 7);
         $result = $this->week->days($start, $days);
 
-        $dinners = collect($result['days'])->map(function (array $day) {
-            $meal = collect($day['meals'])->firstWhere('meal', 'dinner');
-
-            return $meal ? ($meal['recipe']['name'] ?? $meal['text']) : null;
-        });
+        $meals = collect($result['days'])->map(fn (array $day) => collect($day['meals'])->firstWhere('meal', 'dinner'));
+        $dinners = $meals->map(fn (?array $meal) => $meal ? MealPlanEntry::describe($meal) : null);
 
         if ($days === 1) {
             $dinner = $dinners->first();
+            $meal = $meals->first();
+
+            if ($meal && $meal['kind'] === MealPlanEntry::KIND_OUT) {
+                return $this->say("You're eating out for dinner {$label}".($meal['text'] ? ": {$meal['text']}." : '.'));
+            }
 
             return $this->say($dinner ? "Dinner {$label} is {$dinner}." : "Nothing is planned for dinner {$label}.");
         }

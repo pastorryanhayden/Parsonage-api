@@ -150,4 +150,100 @@ class MealPlanTest extends TestCase
             ->assertJsonPath('skipped', 1)
             ->assertJsonPath('summary', '0 items added, 1 already on the list.');
     }
+
+    public function test_a_night_can_be_marked_out_with_an_optional_note(): void
+    {
+        $this->startFamily();
+        $tacos = $this->recipe(['name' => 'Tacos', 'servings' => 4]);
+
+        $this->putJson('/api/meal-plan/2026-12-03', ['recipe_id' => $tacos, 'servings' => 8])->assertCreated();
+
+        // Marking it out drops the recipe and servings; the note is kept.
+        $this->putJson('/api/meal-plan/2026-12-03', ['kind' => 'out', 'recipe_id' => $tacos, 'text' => ' Christmas party '])
+            ->assertOk()
+            ->assertJsonPath('kind', 'out')
+            ->assertJsonPath('recipe', null)
+            ->assertJsonPath('servings', null)
+            ->assertJsonPath('text', 'Christmas party');
+
+        // No note is fine for a night out.
+        $this->putJson('/api/meal-plan/2026-12-04', ['kind' => 'out'])->assertCreated()->assertJsonPath('text', null);
+
+        $week = $this->getJson('/api/meal-plan?start=2026-12-03')->assertOk();
+        $week->assertJsonPath('days.0.meals.0.kind', 'out')
+            ->assertJsonPath('days.1.meals.0.kind', 'out');
+
+        // Planning a meal again puts it back to a normal night.
+        $this->putJson('/api/meal-plan/2026-12-03', ['recipe_id' => $tacos])
+            ->assertOk()
+            ->assertJsonPath('kind', 'meal')
+            ->assertJsonPath('recipe.name', 'Tacos');
+
+        $this->putJson('/api/meal-plan/2026-12-05', ['kind' => 'dessert'])->assertUnprocessable();
+    }
+
+    public function test_build_my_list_and_the_store_run_skip_nights_out(): void
+    {
+        [, $family] = $this->startFamily();
+        $aldi = $this->store($family, 'Aldi');
+        $beef = $this->postJson('/api/grocery-items', ['name' => 'Ground beef', 'default_store_id' => $aldi->id])->json('id');
+
+        $tacos = $this->recipe(['name' => 'Tacos', 'ingredients' => [['grocery_item_id' => $beef, 'qty' => 1, 'unit' => 'lb']]]);
+        $soup = $this->recipe(['name' => 'Soup', 'ingredients' => [['name' => 'Broth', 'qty' => 2, 'unit' => 'can']]]);
+
+        $this->putJson('/api/meal-plan/2026-12-07', ['recipe_id' => $tacos]);
+        $this->putJson('/api/meal-plan/2026-12-08', ['recipe_id' => $soup]);
+
+        $this->postJson('/api/meal-plan/build-list', ['start' => '2026-12-06'])
+            ->assertJsonPath('meals', 2)
+            ->assertJsonPath('nights_out', 0)
+            ->assertJsonPath('added', 2);
+
+        // Taco night turns into a party; rebuilding takes the beef back off.
+        $this->putJson('/api/meal-plan/2026-12-07', ['kind' => 'out', 'text' => 'Christmas party'])->assertOk();
+
+        $this->postJson('/api/meal-plan/build-list', ['start' => '2026-12-06'])
+            ->assertJsonPath('meals', 1)
+            ->assertJsonPath('nights_out', 1)
+            ->assertJsonPath('added', 1)
+            ->assertJsonPath('replaced', 2)
+            ->assertJsonPath('summary', '1 item added. Skipped 1 night out.');
+
+        $run = $this->getJson("/api/stores/{$aldi->id}/run")->assertOk();
+        $names = collect($run->json('sections'))->flatMap(fn ($s) => $s['items'])
+            ->merge($run->json('either'))
+            ->pluck('grocery_item.name')
+            ->all();
+        $this->assertSame(['Broth'], $names);
+    }
+
+    public function test_events_at_dinnertime_are_offered_until_the_night_is_marked_out(): void
+    {
+        $this->startFamily();
+
+        $this->postJson('/api/events', ['title' => 'Christmas party', 'starts_at' => '2026-12-03 18:00', 'ends_at' => '2026-12-03 21:00'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Molly game', 'starts_at' => '2026-12-04 17:00'])->assertCreated(); // no end: an hour
+        $this->postJson('/api/events', ['title' => 'Wednesday church', 'starts_at' => '2026-12-05 19:00', 'ends_at' => '2026-12-05 20:00'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Lunch', 'starts_at' => '2026-12-06 12:00', 'ends_at' => '2026-12-06 13:00'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Holmes County', 'all_day' => true, 'start_date' => '2026-12-06', 'end_date' => '2026-12-06'])->assertCreated();
+
+        $plan = $this->getJson('/api/meal-plan?start=2026-12-03&days=4')->assertOk();
+        $plan->assertJsonPath('days.0.dinner_events.0.title', 'Christmas party')
+            ->assertJsonPath('days.0.dinner_events.0.starts_at', '2026-12-03T18:00:00-06:00')
+            ->assertJsonPath('days.1.dinner_events.0.title', 'Molly game')
+            ->assertJsonCount(0, 'days.2.dinner_events') // starts as dinner ends
+            ->assertJsonCount(0, 'days.3.dinner_events'); // lunch and all-day events
+
+        $this->getJson('/api/week?start=2026-12-03&days=1')->assertJsonPath('days.0.dinner_events.0.title', 'Christmas party');
+
+        // Nothing is marked on its own.
+        $this->assertDatabaseCount('meal_plan_entries', 0);
+
+        $this->putJson('/api/meal-plan/2026-12-03', ['kind' => 'out', 'text' => 'Christmas party'])->assertCreated();
+
+        $this->getJson('/api/meal-plan?start=2026-12-03&days=1')->assertJsonCount(0, 'days.0.dinner_events');
+        $this->getJson('/api/week?start=2026-12-03&days=1')
+            ->assertJsonCount(0, 'days.0.dinner_events')
+            ->assertJsonPath('days.0.meals.0.text', 'Christmas party');
+    }
 }

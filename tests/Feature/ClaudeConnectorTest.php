@@ -107,6 +107,15 @@ class ClaudeConnectorTest extends TestCase
         $week = $this->useTool('get-week', ['start' => '2026-12-06']);
         $this->assertSame('Tacos', $week['days'][1]['dinner']);
         $this->assertSame('At church', $week['days'][2]['dinner']);
+
+        // Eating out: Build my list skips it, and the week says so.
+        $this->assertStringContainsString('eating out (Christmas party)', $this->useTool('plan-dinner', ['date' => '2026-12-07', 'out' => true, 'meal' => 'Christmas party'])['text']);
+        $this->assertSame(0, $this->useTool('build-grocery-list', ['start' => '2026-12-06'])['added']);
+        $this->assertSame('eating out: Christmas party', $this->useTool('get-week', ['start' => '2026-12-06'])['days'][1]['dinner']);
+
+        // Planning a meal again puts the night back to normal.
+        $this->useTool('plan-dinner', ['date' => '2026-12-07', 'meal' => 'tacos']);
+        $this->assertSame('Tacos', $this->useTool('get-week', ['start' => '2026-12-06'])['days'][1]['dinner']);
     }
 
     public function test_claude_can_add_events_for_family_members(): void

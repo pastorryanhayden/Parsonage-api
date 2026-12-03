@@ -6,3 +6,12 @@ afterEach(() => {
   cleanup()
   localStorage.clear()
 })
+
+// jsdom has no ResizeObserver; Radix's Switch measures itself with one.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver
+}

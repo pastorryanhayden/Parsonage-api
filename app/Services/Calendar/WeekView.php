@@ -4,13 +4,14 @@ namespace App\Services\Calendar;
 
 use App\Http\Resources\MealPlanEntryResource;
 use App\Models\MealPlanEntry;
+use App\Services\Meals\DinnerTime;
 use App\Support\CurrentHousehold;
 use Carbon\CarbonImmutable;
 
-/** Each day's events and dinner together, for the current family. */
+/** Each day's events and meals together, for the current family, plus events at dinnertime. */
 class WeekView
 {
-    public function __construct(private Occurrences $occurrences, private CurrentHousehold $current) {}
+    public function __construct(private Occurrences $occurrences, private CurrentHousehold $current, private DinnerTime $dinner) {}
 
     public function timezone(): string
     {
@@ -39,12 +40,14 @@ class WeekView
         $days = [];
         for ($day = $start; $day->lte($end); $day = $day->addDay()) {
             $date = $day->toDateString();
+            $dayMeals = $meals->get($date, collect())->values();
 
             $days[] = [
                 'date' => $date,
                 'weekday' => $day->format('l'),
                 'events' => $events->filter(fn ($o) => $o['date'] <= $date && $o['end_date'] >= $date)->values(),
-                'meals' => MealPlanEntryResource::collection($meals->get($date, collect())->values())->resolve(),
+                'meals' => MealPlanEntryResource::collection($dayMeals)->resolve(),
+                'dinner_events' => $this->dinner->suggestions($dayMeals, $events, $date, $tz),
             ];
         }
 

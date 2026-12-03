@@ -16,7 +16,9 @@ import type {
   Invitation,
   ListItem,
   MealPlan,
+  MealKind,
   MealPlanEntry,
+  MealSlot,
   Member,
   Occurrence,
   Recipe,
@@ -307,7 +309,17 @@ export function useMealPlan(start: string, days = 7) {
 export function useSetMeal() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: ({ date, ...body }: { date: string; recipe_id?: number | null; text?: string | null; servings?: number | null }) =>
+    mutationFn: ({
+      date,
+      ...body
+    }: {
+      date: string
+      meal?: MealSlot
+      kind?: MealKind
+      recipe_id?: number | null
+      text?: string | null
+      servings?: number | null
+    }) =>
       apiData<MealPlanEntry>(`/meal-plan/${date}`, { method: 'PUT', body }),
     onSuccess: () => invalidate('meal-plan', 'week'),
   })
@@ -316,7 +328,8 @@ export function useSetMeal() {
 export function useClearMeal() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: (date: string) => api(`/meal-plan/${date}`, { method: 'DELETE' }),
+    mutationFn: ({ date, meal = 'dinner' }: { date: string; meal?: MealSlot }) =>
+      api(`/meal-plan/${date}`, { method: 'DELETE', query: { meal } }),
     onSuccess: () => invalidate('meal-plan', 'week'),
   })
 }

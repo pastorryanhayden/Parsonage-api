@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronLeft, ChevronRight, Plus, UtensilsCrossed } from 'lucide-react'
+import { ChevronLeft, ChevronRight, DoorOpen, Plus, UtensilsCrossed } from 'lucide-react'
 
 import { addDays, rangeTitle, shortDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import type { MealPlanEntry } from '@/lib/types'
+import { MEAL_NAMES, mealFor, mealLabel } from '@/lib/meals'
+import type { MealSlot } from '@/lib/types'
 import { useWeek } from '@/hooks/queries'
 import { useFamily } from '@/hooks/useFamily'
 import { Button } from '@/components/ui/button'
@@ -14,11 +15,7 @@ import { ErrorAlert, PageHeader } from '@/components/common'
 import { MemberFilter } from '@/components/MemberFilter'
 import { EventDialog, type EventDialogTarget } from '@/components/calendar/EventDialog'
 import { EventLine } from '@/components/calendar/EventLine'
-
-export function mealLabel(entry: MealPlanEntry | undefined): string | null {
-  if (!entry) return null
-  return entry.recipe?.name ?? entry.text ?? null
-}
+import { DinnerSuggestion } from '@/components/meals/DinnerSuggestion'
 
 export function WeekPage() {
   const { members, today } = useFamily()
@@ -60,7 +57,10 @@ export function WeekPage() {
         {week.isPending
           ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-36" />)
           : week.data?.days.map((day) => {
-              const dinner = mealLabel(day.meals.find((m) => m.meal === 'dinner'))
+              const dinnerEntry = mealFor(day.meals, 'dinner')
+              const dinner = mealLabel(dinnerEntry)
+              const out = dinnerEntry?.kind === 'out'
+              const earlier = (['breakfast', 'lunch'] as MealSlot[]).filter((slot) => mealFor(day.meals, slot))
               const isToday = day.date === today
               return (
                 <Card key={day.date} className={cn('gap-2 py-3', isToday && 'ring-primary/40 ring-2')}>
@@ -79,13 +79,23 @@ export function WeekPage() {
                       <EventLine key={o.id} occurrence={o} onClick={() => setDialog({ mode: 'open', occurrence: o })} />
                     ))}
                   </div>
-                  <Link
-                    to={`/meals?start=${first}`}
-                    className="text-muted-foreground hover:text-foreground mx-3 flex items-center gap-2 border-t pt-2 text-sm"
-                  >
-                    <UtensilsCrossed className="size-4 shrink-0" />
-                    <span className={cn('truncate', dinner && 'text-foreground')}>{dinner ?? 'No dinner planned'}</span>
-                  </Link>
+                  <div className="mx-3 grid gap-1 border-t pt-2">
+                    {earlier.map((slot) => (
+                      <Link
+                        key={slot}
+                        to={`/meals?start=${first}`}
+                        className="text-muted-foreground hover:text-foreground flex items-center gap-2 text-xs"
+                      >
+                        <span className="w-16 shrink-0">{MEAL_NAMES[slot]}</span>
+                        <span className="text-foreground truncate">{mealLabel(mealFor(day.meals, slot))}</span>
+                      </Link>
+                    ))}
+                    <Link to={`/meals?start=${first}`} className="text-muted-foreground hover:text-foreground flex items-center gap-2 text-sm">
+                      {out ? <DoorOpen className="size-4 shrink-0" aria-hidden /> : <UtensilsCrossed className="size-4 shrink-0" aria-hidden />}
+                      <span className={cn('truncate', dinner && !out && 'text-foreground')}>{dinner ?? 'No dinner planned'}</span>
+                    </Link>
+                    <DinnerSuggestion date={day.date} events={day.dinner_events} />
+                  </div>
                 </Card>
               )
             })}
