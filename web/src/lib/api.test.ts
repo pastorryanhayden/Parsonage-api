@@ -12,7 +12,7 @@ describe('api', () => {
   it('sends the token and the family on every call', async () => {
     session.setToken('1|abc')
     session.setHouseholdId(5)
-    const { calls } = mockApi({ 'GET /household': () => ({ data: { id: 5 } }) })
+    const { calls } = mockApi({ 'GET /household': () => ({ id: 5 }) })
 
     expect(await apiData('/household')).toEqual({ id: 5 })
     expect(calls[0].headers.Authorization).toBe('Bearer 1|abc')
