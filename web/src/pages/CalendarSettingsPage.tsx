@@ -6,6 +6,9 @@ import { ArrowLeft, Copy, Link2Off, Plus, RefreshCw, Trash2 } from 'lucide-react
 import { ApiError, errorMessage } from '@/lib/api'
 import {
   useCreateFeed,
+  useCreateNamedCalendar,
+  useImportCalendars,
+  useNamedCalendars,
   useCreateSubscription,
   useDeleteSubscription,
   useFeeds,
@@ -35,6 +38,7 @@ export function CalendarSettingsPage() {
       </Button>
       <PageHeader title="Calendar links" subtitle="Share Parsonage out to other calendars, and bring other calendars in." />
       <div className="grid gap-4">
+        <NamedCalendarsCard />
         <FeedsCard />
         <SubscriptionsCard />
       </div>
@@ -51,9 +55,113 @@ async function copy(text: string) {
   }
 }
 
+function NamedCalendarsCard() {
+  const { canManage } = useFamily()
+  const calendars = useNamedCalendars()
+  const create = useCreateNamedCalendar()
+  const upload = useImportCalendars()
+  const [mode, setMode] = useState<'create' | 'import' | null>(null)
+  const [name, setName] = useState('')
+  const [url, setUrl] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [problem, setProblem] = useState('')
+  const [reading, setReading] = useState(false)
+
+  function open(next: 'create' | 'import') {
+    setName('')
+    setUrl('')
+    setFile(null)
+    setProblem('')
+    setMode(next)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setProblem('')
+    setReading(true)
+    try {
+      if (mode === 'create') {
+        const calendar = await create.mutateAsync(name.trim())
+        toast.success(`${calendar.name} is ready`)
+      } else {
+        if (file && file.size > 5 * 1024 * 1024) throw new Error('Choose an iCal file up to 5 MB.')
+        const results = await upload.mutateAsync({
+          name: name.trim() || undefined,
+          ...(file ? { ics: await file.text() } : { url: url.trim() }),
+        })
+        for (const result of results) {
+          toast.success(`${result.name} · ${result.added} events added${result.existing ? `, ${result.existing} already imported` : ''}`)
+        }
+      }
+      setMode(null)
+    } catch (error) {
+      setProblem(errorMessage(error))
+    } finally {
+      setReading(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Named calendars</CardTitle>
+        <CardDescription>Organize editable events into calendars you can share individually.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {calendars.isError && <ErrorAlert error={calendars.error} />}
+        {calendars.data?.length === 0 && <EmptyState>No named calendars yet.</EmptyState>}
+        {calendars.data?.map((calendar) => (
+          <div className="rounded-md border px-3 py-2 text-sm font-medium" key={calendar.id}>{calendar.name}</div>
+        ))}
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => open('create')}><Plus /> New calendar</Button>
+            <Button onClick={() => open('import')}>Import iCal</Button>
+          </div>
+        )}
+      </CardContent>
+      <Dialog open={mode !== null} onOpenChange={(isOpen) => { if (!isOpen && !reading) setMode(null) }}>
+        <DialogContent>
+          <form onSubmit={submit} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>{mode === 'import' ? 'Import iCal' : 'New calendar'}</DialogTitle>
+              <DialogDescription>
+                {mode === 'import'
+                  ? 'Copy events into Parsonage once. Enter a calendar name to choose where they go, or leave it blank to use the source name.'
+                  : 'Create a calendar for your family’s events.'}
+              </DialogDescription>
+            </DialogHeader>
+            <Field label={mode === 'import' ? 'Calendar name (optional)' : 'Calendar name'} htmlFor="named-calendar-name">
+              <Input id="named-calendar-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
+            </Field>
+            {mode === 'import' && (
+              <>
+                <Field label="iCal or Google Calendar link" htmlFor="calendar-import-url">
+                  <Input id="calendar-import-url" value={url} onChange={(event) => setUrl(event.target.value)} disabled={!!file} />
+                </Field>
+                <Field label="Or choose an iCal file" htmlFor="calendar-import-file">
+                  <Input id="calendar-import-file" type="file" accept=".ics,text/calendar" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+                </Field>
+              </>
+            )}
+            {problem && <p role="alert" className="text-destructive text-sm">{problem}</p>}
+            <DialogFooter>
+              <Button disabled={reading || (mode === 'import' ? !file && !url.trim() : !name.trim())}>
+                {reading && <Spinner />}
+                {mode === 'import' ? 'Import events' : 'Create calendar'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  )
+}
+
 function FeedsCard() {
   const { members, me, canManage } = useFamily()
   const feeds = useFeeds()
+  const calendars = useNamedCalendars()
   const create = useCreateFeed()
   const revoke = useRevokeFeed()
   const [who, setWho] = useState<string>(canManage ? FAMILY : String(me?.id ?? ''))
@@ -61,9 +169,11 @@ function FeedsCard() {
 
   const choices = canManage ? members : members.filter((m) => m.id === me?.id)
 
+  const namedId = who.startsWith('calendar-') ? Number(who.slice(9)) : undefined
+
   function make() {
     create.mutate(
-      { member_id: who === FAMILY ? null : Number(who), include_meals: meals },
+      namedId ? { named_calendar_id: namedId } : { member_id: who === FAMILY ? null : Number(who), include_meals: meals },
       { onSuccess: () => toast.success('Calendar link made'), onError: (e) => toast.error(errorMessage(e)) },
     )
   }
@@ -73,7 +183,7 @@ function FeedsCard() {
       <CardHeader>
         <CardTitle>Parsonage in other calendars</CardTitle>
         <CardDescription>
-          A private link to subscribe to in Apple, Google or Outlook Calendar. Anyone with the link can see it, so turn
+          A private link to subscribe to in Apple, Google, Outlook or HEY Calendar. Anyone with the link can see it, so turn
           one off if it gets out.
         </CardDescription>
       </CardHeader>
@@ -117,6 +227,9 @@ function FeedsCard() {
               </SelectTrigger>
               <SelectContent>
                 {canManage && <SelectItem value={FAMILY}>Whole family</SelectItem>}
+                {canManage && calendars.data?.map((calendar) => (
+                  <SelectItem key={calendar.id} value={`calendar-${calendar.id}`}>{calendar.name}</SelectItem>
+                ))}
                 {choices.map((m) => (
                   <SelectItem key={m.id} value={String(m.id)}>
                     {m.name}
@@ -125,10 +238,10 @@ function FeedsCard() {
               </SelectContent>
             </Select>
           </Field>
-          <label className="flex h-9 items-center gap-2 text-sm">
+          {!namedId && <label className="flex h-9 items-center gap-2 text-sm">
             <Switch checked={meals} onCheckedChange={setMeals} />
             Include dinners
-          </label>
+          </label>}
           <Button onClick={make} disabled={create.isPending || !who}>
             {create.isPending ? <Spinner /> : <Plus />}
             Make a link

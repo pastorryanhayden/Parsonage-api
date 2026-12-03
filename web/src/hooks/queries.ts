@@ -7,6 +7,8 @@ import { api, apiData } from '@/lib/api'
 import type {
   BuildListResult,
   CalendarEvent,
+  CalendarImportResult,
+  NamedCalendar,
   AssistantLink,
   CalendarFeed,
   CalendarSubscription,
@@ -41,6 +43,7 @@ export const keys = {
   run: (storeId: number) => ['run', storeId] as const,
   pantry: ['pantry-check'] as const,
   groceryItems: (search: string) => ['grocery-items', search] as const,
+  namedCalendars: ['named-calendars'] as const,
   feeds: ['calendar-feeds'] as const,
   assistants: ['assistant-links'] as const,
   subscriptions: ['calendar-subscriptions'] as const,
@@ -165,10 +168,10 @@ export function useWeek(start: string, days = 7, memberId?: number | null) {
   })
 }
 
-export function useEvents(start: string, end: string, memberId?: number | null) {
+export function useEvents(start: string, end: string, memberId?: number | null, calendarId?: number | null) {
   return useQuery({
-    queryKey: keys.events(start, end, memberId),
-    queryFn: () => api<Occurrence[]>('/events', { query: { start, end, member_id: memberId } }),
+    queryKey: [...keys.events(start, end, memberId), calendarId ?? null],
+    queryFn: () => api<Occurrence[]>('/events', { query: { start, end, member_id: memberId, named_calendar_id: calendarId } }),
   })
 }
 
@@ -192,6 +195,7 @@ export interface EventInput {
   notes?: string | null
   kind?: CalendarEvent['kind']
   member_ids?: number[]
+  named_calendar_id?: number | null
 }
 
 export function useSaveEvent() {
@@ -214,6 +218,27 @@ export function useDeleteEvent() {
   })
 }
 
+export function useNamedCalendars() {
+  return useQuery({ queryKey: keys.namedCalendars, queryFn: () => apiData<NamedCalendar[]>('/named-calendars') })
+}
+
+export function useCreateNamedCalendar() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (name: string) => apiData<NamedCalendar>('/named-calendars', { method: 'POST', body: { name } }),
+    onSuccess: () => invalidate('named-calendars'),
+  })
+}
+
+export function useImportCalendars() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (body: { name?: string; url?: string; ics?: string }) =>
+      apiData<CalendarImportResult[]>('/named-calendars/import', { method: 'POST', body }),
+    onSuccess: () => invalidate('named-calendars', 'events', 'week'),
+  })
+}
+
 export function useFeeds() {
   return useQuery({ queryKey: keys.feeds, queryFn: () => apiData<CalendarFeed[]>('/calendar-feeds') })
 }
@@ -221,7 +246,7 @@ export function useFeeds() {
 export function useCreateFeed() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: (body: { member_id?: number | null; include_meals?: boolean }) =>
+    mutationFn: (body: { member_id?: number | null; include_meals?: boolean; named_calendar_id?: number }) =>
       apiData<CalendarFeed>('/calendar-feeds', { method: 'POST', body }),
     onSuccess: () => invalidate('calendar-feeds'),
   })

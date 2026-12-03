@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\ListController;
 use App\Http\Controllers\Api\ListItemController;
 use App\Http\Controllers\Api\MealPlanController;
 use App\Http\Controllers\Api\MemberController;
+use App\Http\Controllers\Api\NamedCalendarController;
 use App\Http\Controllers\Api\PasswordAuthController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\SectionController;
@@ -96,6 +97,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/week', WeekController::class);
         Route::apiResource('events', EventController::class);
+        Route::get('/named-calendars', [NamedCalendarController::class, 'index']);
+        Route::post('/named-calendars', [NamedCalendarController::class, 'store']);
+        Route::post('/named-calendars/import', [NamedCalendarController::class, 'import'])->middleware('throttle:10,1');
 
         Route::get('/calendar-feeds', [CalendarFeedController::class, 'index']);
         Route::post('/calendar-feeds', [CalendarFeedController::class, 'store']);

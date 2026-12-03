@@ -12,7 +12,8 @@ class IcalFeedResource extends JsonResource
         return [
             'id' => $this->id,
             'member_id' => $this->membership_id,
-            'name' => $this->member?->name ?? 'Whole family',
+            'named_calendar_id' => $this->named_calendar_id,
+            'name' => $this->namedCalendar?->name ?? $this->member?->name ?? 'Whole family',
             'include_meals' => $this->include_meals,
             'url' => $this->url(),
             'webcal_url' => preg_replace('#^https?://#', 'webcal://', $this->url()),

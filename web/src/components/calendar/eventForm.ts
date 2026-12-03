@@ -16,6 +16,7 @@ export interface EventFormState {
   repeat: RepeatChoice
   customRule: string | null
   memberIds: number[]
+  calendarId: number | null
   location: string
   notes: string
 }
@@ -32,6 +33,7 @@ export function blankForm(date: string): EventFormState {
     repeat: 'none',
     customRule: null,
     memberIds: [],
+    calendarId: null,
     location: '',
     notes: '',
   }
@@ -56,6 +58,7 @@ export function formFromEvent(event: CalendarEvent): EventFormState {
     repeat: choiceFor(event.rrule),
     customRule: event.rrule,
     memberIds: event.member_ids ?? [],
+    calendarId: event.named_calendar_id ?? null,
     location: event.location ?? '',
     notes: event.notes ?? '',
   }
@@ -88,6 +91,7 @@ export function toInput(form: EventFormState): EventInput {
     all_day: form.allDay,
     rrule: buildRule(form.repeat, form.startDate, form.customRule),
     member_ids: form.memberIds,
+    named_calendar_id: form.calendarId,
     location: form.location.trim() || null,
     notes: form.notes.trim() || null,
   }

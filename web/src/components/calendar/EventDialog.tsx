@@ -6,7 +6,7 @@ import { errorMessage } from '@/lib/api'
 import { formatTime, shortDate, wallTime } from '@/lib/dates'
 import { describeRule, REPEAT_LABELS, type RepeatChoice } from '@/lib/rrule'
 import type { Occurrence } from '@/lib/types'
-import { useDeleteEvent, useEvent, useSaveEvent } from '@/hooks/queries'
+import { useDeleteEvent, useEvent, useNamedCalendars, useSaveEvent } from '@/hooks/queries'
 import { useFamily } from '@/hooks/useFamily'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ColorDot, Field, Spinner } from '@/components/common'
 import { addHour, blankForm, formFromEvent, moveStart, toInput, validate, type EventFormState } from './eventForm'
 
-export type EventDialogTarget = { mode: 'new'; date: string } | { mode: 'open'; occurrence: Occurrence }
+export type EventDialogTarget = { mode: 'new'; date: string; calendarId?: number | null } | { mode: 'open'; occurrence: Occurrence }
 
 export function EventDialog({ target, onClose }: { target: EventDialogTarget | null; onClose: () => void }) {
   return (
@@ -84,9 +84,12 @@ function EventEditor({ target, onDone }: { target: EventDialogTarget; onDone: ()
   const eventId = target.mode === 'open' ? target.occurrence.event_id : null
   const event = useEvent(eventId)
   const save = useSaveEvent()
+  const calendars = useNamedCalendars()
   const remove = useDeleteEvent()
 
-  const [form, setForm] = useState<EventFormState>(() => blankForm(target.mode === 'new' ? target.date : target.occurrence.date))
+  const [form, setForm] = useState<EventFormState>(() => target.mode === 'new'
+    ? { ...blankForm(target.date), calendarId: target.calendarId ?? null }
+    : blankForm(target.occurrence.date))
   const [loaded, setLoaded] = useState(target.mode === 'new')
   const [problem, setProblem] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -155,6 +158,18 @@ function EventEditor({ target, onDone }: { target: EventDialogTarget; onDone: ()
           </DialogDescription>
         )}
       </DialogHeader>
+
+      {!!calendars.data?.length && (
+        <Field label="Calendar" htmlFor="event-calendar">
+          <Select value={form.calendarId === null ? 'household' : String(form.calendarId)} onValueChange={(value) => set('calendarId', value === 'household' ? null : Number(value))}>
+            <SelectTrigger id="event-calendar"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="household">Household</SelectItem>
+              {calendars.data.map((calendar) => <SelectItem key={calendar.id} value={String(calendar.id)}>{calendar.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
 
       <Field label="What" htmlFor="event-title">
         <Input id="event-title" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="Molly vs. Calvary" autoFocus />

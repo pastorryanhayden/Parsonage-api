@@ -15,6 +15,7 @@ class EventResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            'named_calendar_id' => $this->named_calendar_id,
             'all_day' => $this->all_day,
             'start_date' => $this->all_day ? $this->starts_at->toDateString() : null,
             'end_date' => $this->all_day ? ($this->ends_at ?? $this->starts_at)->toDateString() : null,

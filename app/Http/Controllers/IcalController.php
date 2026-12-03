@@ -14,12 +14,12 @@ class IcalController extends Controller
         $feed = IcalFeed::withoutGlobalScopes()
             ->where('token', $token)
             ->whereNull('revoked_at')
-            ->with(['household', 'member'])
+            ->with(['household', 'member', 'namedCalendar'])
             ->first();
 
         abort_if(! $feed || ! $feed->household, 404);
 
-        return response($writer->render($feed->household, $feed->member, $feed->include_meals), 200, [
+        return response($writer->render($feed->household, $feed->member, $feed->include_meals, $feed->namedCalendar), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
             'Content-Disposition' => 'inline; filename="parsonage.ics"',
             'Cache-Control' => 'private, max-age=300',

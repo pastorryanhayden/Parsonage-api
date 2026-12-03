@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Household;
 use App\Models\MealPlanEntry;
 use App\Models\Membership;
+use App\Models\NamedCalendar;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Sabre\VObject\Component\VCalendar;
@@ -15,10 +16,12 @@ class IcsWriter
 {
     public function __construct(private Occurrences $occurrences) {}
 
-    public function render(Household $household, ?Membership $member = null, bool $includeMeals = true): string
+    public function render(Household $household, ?Membership $member = null, bool $includeMeals = true, ?NamedCalendar $namedCalendar = null): string
     {
         $tz = $household->timezone ?: 'America/Chicago';
         $name = $member ? "{$member->name} · {$household->name}" : $household->name;
+
+        $name = $namedCalendar?->name ?? $name;
 
         $calendar = new VCalendar([
             'PRODID' => '-//Parsonage//Family Calendar//EN',
@@ -35,7 +38,8 @@ class IcsWriter
         $events = Event::withoutGlobalScopes()
             ->where('household_id', $household->id)
             ->with(['members', 'subscription'])
-            ->where(fn ($q) => $q
+            ->when($namedCalendar, fn ($q) => $q->where('named_calendar_id', $namedCalendar->id))
+            ->when(! $namedCalendar, fn ($q) => $q
                 ->whereNotNull('rrule')
                 ->orWhereRaw('coalesce(ends_at, starts_at) >= ?', [now()->subDays(60)->format('Y-m-d H:i:s')]))
             ->when($member, fn ($q) => $q->visibleTo($member->id))
@@ -46,7 +50,7 @@ class IcsWriter
             $this->addEvent($calendar, $event, $tz, labelMembers: $member === null);
         }
 
-        if ($includeMeals) {
+        if ($includeMeals && ! $namedCalendar) {
             $this->addMeals($calendar, $household, $tz);
         }
 
