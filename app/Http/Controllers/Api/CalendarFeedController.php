@@ -22,7 +22,7 @@ class CalendarFeedController extends ApiController
         $feeds = IcalFeed::query()
             ->whereNull('revoked_at')
             ->when(! $this->member()->canManage(), fn ($q) => $q->where('membership_id', $this->member()->id))
-            ->with('member')
+            ->with(['member', 'namedCalendar'])
             ->orderBy('id')
             ->get();
 
@@ -35,6 +35,7 @@ class CalendarFeedController extends ApiController
         $data = $request->validate([
             'member_id' => ['nullable', 'integer', Rule::exists('memberships', 'id')->where('household_id', $this->household()->id)],
             'include_meals' => ['nullable', 'boolean'],
+            'named_calendar_id' => ['nullable', 'integer', 'prohibits:member_id', Rule::exists('named_calendars', 'id')->where('household_id', $this->household()->id)],
         ]);
 
         $memberId = $data['member_id'] ?? null;
@@ -42,11 +43,12 @@ class CalendarFeedController extends ApiController
 
         $feed = IcalFeed::create([
             'membership_id' => $memberId,
+            'named_calendar_id' => $data['named_calendar_id'] ?? null,
             'token' => Str::random(48),
-            'include_meals' => $data['include_meals'] ?? true,
+            'include_meals' => empty($data['named_calendar_id']) && ($data['include_meals'] ?? true),
         ]);
 
-        return (new IcalFeedResource($feed->load('member')))->response()->setStatusCode(201);
+        return (new IcalFeedResource($feed->load(['member', 'namedCalendar'])))->response()->setStatusCode(201);
     }
 
     /** Turns the link off for good. Calendars subscribed to it stop updating. */

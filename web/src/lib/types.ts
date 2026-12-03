@@ -183,6 +183,7 @@ export interface Occurrence {
 }
 
 export interface CalendarEvent {
+  named_calendar_id?: number | null
   id: number
   title: string
   all_day: boolean
@@ -214,6 +215,16 @@ export interface Week {
   end: string
   timezone: string
   days: WeekDay[]
+}
+
+export interface NamedCalendar {
+  id: number
+  name: string
+}
+
+export interface CalendarImportResult extends NamedCalendar {
+  added: number
+  existing: number
 }
 
 export interface CalendarFeed {

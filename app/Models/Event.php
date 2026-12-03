@@ -16,7 +16,7 @@ class Event extends Model
 
     protected $fillable = [
         'household_id', 'title', 'starts_at', 'ends_at', 'all_day', 'rrule', 'exdates', 'location', 'notes',
-        'kind', 'source', 'calendar_subscription_id', 'external_uid',
+        'kind', 'source', 'calendar_subscription_id', 'named_calendar_id', 'external_uid',
     ];
 
     protected function casts(): array
@@ -32,6 +32,11 @@ class Event extends Model
     public function members(): BelongsToMany
     {
         return $this->belongsToMany(Membership::class, 'event_members');
+    }
+
+    public function namedCalendar(): BelongsTo
+    {
+        return $this->belongsTo(NamedCalendar::class);
     }
 
     public function subscription(): BelongsTo

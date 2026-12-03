@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight, Plus, Settings } from 'lucide-react'
 import { addMonths, monthGrid, monthTitle, shortDate, startOfMonth } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import type { Occurrence } from '@/lib/types'
-import { useEvents } from '@/hooks/queries'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useEvents, useNamedCalendars } from '@/hooks/queries'
 import { useFamily } from '@/hooks/useFamily'
 import { Button } from '@/components/ui/button'
 import { cssColor, ErrorAlert, PageHeader, Spinner } from '@/components/common'
@@ -31,10 +32,12 @@ export function CalendarPage() {
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [selected, setSelected] = useState<string>(today)
   const [memberId, setMemberId] = useState<number | null>(null)
+  const calendars = useNamedCalendars()
+  const [calendarId, setCalendarId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<EventDialogTarget | null>(null)
 
   const days = useMemo(() => monthGrid(month), [month])
-  const events = useEvents(days[0], days[days.length - 1], memberId)
+  const events = useEvents(days[0], days[days.length - 1], memberId, calendarId)
   const grouped = useMemo(() => byDay(events.data ?? [], days), [events.data, days])
   const selectedEvents = grouped.get(selected) ?? []
 
@@ -64,7 +67,7 @@ export function CalendarPage() {
             <Button variant="outline" size="icon" aria-label="Next month" onClick={() => goTo(addMonths(month, 1))}>
               <ChevronRight />
             </Button>
-            <Button onClick={() => setDialog({ mode: 'new', date: selected })}>
+            <Button onClick={() => setDialog({ mode: 'new', date: selected, calendarId })}>
               <Plus />
               Event
             </Button>
@@ -81,6 +84,16 @@ export function CalendarPage() {
         <div className="mb-4">
           <MemberFilter members={members} value={memberId} onChange={setMemberId} />
         </div>
+      )}
+
+      {!!calendars.data?.length && (
+        <Select value={calendarId === null ? 'all' : String(calendarId)} onValueChange={(value) => setCalendarId(value === 'all' ? null : Number(value))}>
+          <SelectTrigger aria-label="Filter by calendar" className="mb-4 w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All calendars</SelectItem>
+            {calendars.data.map((calendar) => <SelectItem key={calendar.id} value={String(calendar.id)}>{calendar.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       )}
 
       {events.isError && <ErrorAlert error={events.error} onRetry={() => events.refetch()} />}
@@ -151,7 +164,7 @@ export function CalendarPage() {
       <section className="mt-4">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="font-semibold">{selected === today ? 'Today' : shortDate(selected)}</h2>
-          <Button variant="ghost" size="sm" onClick={() => setDialog({ mode: 'new', date: selected })}>
+          <Button variant="ghost" size="sm" onClick={() => setDialog({ mode: 'new', date: selected, calendarId })}>
             <Plus />
             Add
           </Button>

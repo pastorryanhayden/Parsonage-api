@@ -58,6 +58,39 @@ class CalendarSync
     public function import(CalendarSubscription $subscription, string $ics): array
     {
         $tz = $subscription->household()->withoutGlobalScopes()->value('timezone') ?: 'America/Chicago';
+        ['rows' => $rows] = $this->parse($ics, $tz, recentOnly: true);
+
+        return DB::transaction(function () use ($subscription, $rows) {
+            foreach ($rows as $key => $row) {
+                Event::withoutGlobalScopes()->updateOrCreate(
+                    ['calendar_subscription_id' => $subscription->id, 'external_uid' => $key],
+                    [
+                        'household_id' => $subscription->household_id,
+                        'title' => $row['title'],
+                        'starts_at' => $row['starts_at'],
+                        'ends_at' => $row['ends_at'],
+                        'all_day' => $row['all_day'],
+                        'rrule' => $row['rrule'],
+                        'exdates' => $row['exdates'] ?: null,
+                        'location' => $row['location'],
+                        'notes' => $row['notes'],
+                        'kind' => 'event',
+                        'source' => 'feed',
+                    ],
+                );
+            }
+
+            $removed = Event::withoutGlobalScopes()
+                ->where('calendar_subscription_id', $subscription->id)
+                ->when($rows !== [], fn ($q) => $q->whereNotIn('external_uid', array_keys($rows)))
+                ->delete();
+
+            return ['events' => count($rows), 'removed' => $removed];
+        });
+    }
+
+    public function parse(string $ics, string $tz, bool $recentOnly = false): array
+    {
         $zone = new DateTimeZone($tz);
 
         try {
@@ -75,9 +108,6 @@ class CalendarSync
         $cutoff = CarbonImmutable::now()->subDays(self::KEEP_PAST_DAYS);
 
         foreach ($calendar->select('VEVENT') as $vevent) {
-            if (count($rows) >= self::MAX_EVENTS) {
-                break;
-            }
 
             $row = $this->row($vevent, $zone);
             if ($row === null) {
@@ -93,45 +123,28 @@ class CalendarSync
             }
 
             $lastMoment = $row['ends_at'] ?? $row['starts_at'];
-            if (! $row['rrule'] && $lastMoment->lt($cutoff)) {
+            if ($recentOnly && ! $row['rrule'] && $lastMoment->lt($cutoff)) {
                 continue;
+            }
+
+            if (count($rows) >= self::MAX_EVENTS) {
+                if ($recentOnly) {
+                    break;
+                }
+
+                throw new CalendarSyncFailed('This calendar has more than '.self::MAX_EVENTS.' events. Split it into smaller files before importing.');
             }
 
             $rows[$row['key']] = $row;
         }
 
-        return DB::transaction(function () use ($subscription, $rows, $overrides) {
-            foreach ($rows as $key => $row) {
-                $exdates = $row['exdates'];
-                if ($row['rrule'] && isset($overrides[$row['uid']])) {
-                    $exdates = array_values(array_unique([...$exdates, ...$overrides[$row['uid']]]));
-                }
-
-                Event::withoutGlobalScopes()->updateOrCreate(
-                    ['calendar_subscription_id' => $subscription->id, 'external_uid' => $key],
-                    [
-                        'household_id' => $subscription->household_id,
-                        'title' => $row['title'],
-                        'starts_at' => $row['starts_at'],
-                        'ends_at' => $row['ends_at'],
-                        'all_day' => $row['all_day'],
-                        'rrule' => $row['rrule'],
-                        'exdates' => $exdates ?: null,
-                        'location' => $row['location'],
-                        'notes' => $row['notes'],
-                        'kind' => 'event',
-                        'source' => 'feed',
-                    ],
-                );
+        foreach ($rows as &$row) {
+            if ($row['rrule'] && isset($overrides[$row['uid']])) {
+                $row['exdates'] = array_values(array_unique([...$row['exdates'], ...$overrides[$row['uid']]]));
             }
+        }
 
-            $removed = Event::withoutGlobalScopes()
-                ->where('calendar_subscription_id', $subscription->id)
-                ->when($rows !== [], fn ($q) => $q->whereNotIn('external_uid', array_keys($rows)))
-                ->delete();
-
-            return ['events' => count($rows), 'removed' => $removed];
-        });
+        return ['name' => trim((string) $calendar->{'X-WR-CALNAME'}), 'rows' => $rows];
     }
 
     /** @return array<string, mixed>|null */

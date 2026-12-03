@@ -10,7 +10,7 @@ class IcalFeed extends Model
 {
     use BelongsToHousehold;
 
-    protected $fillable = ['household_id', 'membership_id', 'token', 'include_meals', 'revoked_at'];
+    protected $fillable = ['household_id', 'membership_id', 'named_calendar_id', 'token', 'include_meals', 'revoked_at'];
 
     protected $hidden = ['token'];
 
@@ -22,6 +22,11 @@ class IcalFeed extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Membership::class, 'membership_id');
+    }
+
+    public function namedCalendar(): BelongsTo
+    {
+        return $this->belongsTo(NamedCalendar::class);
     }
 
     public function url(): string
