@@ -51,11 +51,19 @@ class CalendarReminderTest extends TestCase
         ])->assertOk();
 
         $kid = $this->postJson('/api/members', ['name' => 'Kid', 'role' => 'kid'])->assertCreated()->json('id');
-        $this->postJson('/api/events', ['title' => 'Someone else', 'starts_at' => '2026-12-03 09:00', 'member_ids' => [$kid]])->assertCreated();
-        $this->postJson('/api/events', ['title' => 'Tomorrow', 'starts_at' => '2026-12-04 09:00'])->assertCreated();
-        $this->postJson('/api/events', ['title' => 'Weekly', 'starts_at' => '2026-11-26 09:00', 'rrule' => 'FREQ=WEEKLY'])->assertCreated();
+        $private = $this->postJson('/api/events', ['title' => 'Someone else', 'starts_at' => '2026-12-03 09:00', 'member_ids' => [$kid]])->assertCreated()->json('id');
+        $this->putJson("/api/events/{$private}/my-reminder", ['sms' => true, 'email' => false])->assertForbidden();
+        $this->postJson('/api/events', ['title' => 'No reminder chosen', 'starts_at' => '2026-12-03 09:00'])->assertCreated();
+        $emailOnly = $this->postJson('/api/events', ['title' => 'Email only', 'starts_at' => '2026-12-03 10:00'])->assertCreated()->json('id');
+        $this->putJson("/api/events/{$emailOnly}/my-reminder", ['sms' => false, 'email' => true, 'minutes' => 60])->assertOk();
+        $tomorrow = $this->postJson('/api/events', ['title' => 'Tomorrow', 'starts_at' => '2026-12-04 09:00'])->assertCreated()->json('id');
+        $weekly = $this->postJson('/api/events', ['title' => 'Weekly', 'starts_at' => '2026-11-26 09:00', 'rrule' => 'FREQ=WEEKLY'])->assertCreated()->json('id');
         $break = $this->postJson('/api/events', ['title' => 'All-day break', 'start_date' => '2026-12-03', 'end_date' => '2026-12-05'])
             ->assertCreated()->json('id');
+
+        foreach ([$break, $weekly, $tomorrow] as $id) {
+            $this->putJson("/api/events/{$id}/my-reminder", ['sms' => true, 'email' => true])->assertOk();
+        }
 
         // Another household's matching event is excluded even if that member opts in.
         [, , $otherMember] = $this->startFamily('Other', 'Other family');
@@ -73,6 +81,7 @@ class CalendarReminderTest extends TestCase
         $this->artisan('parsonage:send-calendar-reminders')->assertSuccessful();
 
         Http::assertSentCount(5);
+        Http::assertNotSent(fn (Request $request) => str_contains($request['text'] ?? $request['text_body'] ?? '', 'No reminder chosen'));
         Http::assertSent(fn (Request $request) => $request->url() === 'https://api.telnyx.com/v2/messages'
             && $request['use_profile_webhooks'] === false);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://api.telnyx.com/v2/email_messages'
@@ -82,6 +91,11 @@ class CalendarReminderTest extends TestCase
         $this->assertCount(2, $retriedSms);
         $this->assertSame($retriedSms[0][0]->header('Idempotency-Key'), $retriedSms[1][0]->header('Idempotency-Key'));
         $this->assertSame(4, DB::table('calendar_reminder_deliveries')->where('membership_id', $member->id)->count());
+
+        $this->travelTo('2026-12-03 15:00:00 UTC');
+        $this->artisan('parsonage:send-calendar-reminders')->assertSuccessful();
+        Http::assertSent(fn (Request $request) => str_contains($request['text_body'] ?? '', 'Email only'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request['text'] ?? '', 'Email only'));
 
         $this->travelTo('2026-12-04 14:30:00 UTC');
         $this->artisan('parsonage:send-calendar-reminders')->assertSuccessful();

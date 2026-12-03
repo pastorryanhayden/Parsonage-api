@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class ReminderSettingsController extends ApiController
 {
+    public const LEAD_TIMES = [5, 15, 30, 60, 120, 1440];
+
     public function show(Telnyx $telnyx): JsonResponse
     {
         $member = $this->member();
@@ -31,7 +33,7 @@ class ReminderSettingsController extends ApiController
             'sms' => ['required', 'boolean'],
             'email' => ['required', 'boolean'],
             'phone' => ['required_if:sms,true', 'nullable', 'regex:/^\+[1-9][0-9]{7,14}$/D'],
-            'minutes' => ['required', 'integer', Rule::in([5, 15, 30, 60, 120, 1440])],
+            'minutes' => ['required', 'integer', Rule::in(self::LEAD_TIMES)],
         ]);
 
         if ($data['email'] && ! $request->user()->hasVerifiedEmail()) {
