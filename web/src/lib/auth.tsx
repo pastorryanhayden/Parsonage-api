@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from '@tanstack/react-query'
 
 import { api, apiData, session, setUnauthorizedHandler } from './api'
-import type { User } from './types'
+import type { PasswordSignIn, User } from './types'
 
 interface AuthState {
   status: 'loading' | 'signed-out' | 'signed-in'
@@ -11,9 +11,23 @@ interface AuthState {
   householdId: number | null
   signInWithToken: (token: string) => Promise<User>
   completeAppleSignIn: (identityToken: string, name: string | null) => Promise<User>
+  /** Email and password. Returns the challenge when a two-factor code is needed next. */
+  signInWithPassword: (email: string, password: string) => Promise<{ challenge: string } | { user: User }>
+  completeTwoFactor: (challenge: string, answer: { code: string } | { recovery_code: string }) => Promise<User>
+  createAccount: (details: NewAccount) => Promise<User>
+  /** Take a fresh user from an account-settings response. */
+  setUser: (user: User) => void
   signOut: () => Promise<void>
   switchHousehold: (id: number) => void
   refreshUser: () => Promise<User | null>
+}
+
+export interface NewAccount {
+  name: string
+  email: string
+  password: string
+  password_confirmation: string
+  invite_code?: string
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -95,6 +109,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adopt],
   )
 
+  const signInWithPassword = useCallback(
+    async (email: string, password: string) => {
+      const result = await api<PasswordSignIn>('/auth/login', {
+        method: 'POST',
+        noHousehold: true,
+        body: { email: email.trim(), password, device_name: deviceName() },
+      })
+      if ('two_factor' in result) return { challenge: result.challenge }
+      session.setToken(result.token)
+      return { user: adopt(result.user) }
+    },
+    [adopt],
+  )
+
+  const completeTwoFactor = useCallback(
+    async (challenge: string, answer: { code: string } | { recovery_code: string }) => {
+      const result = await api<{ token: string; user: User; recovery_codes_left?: number }>('/auth/two-factor', {
+        method: 'POST',
+        noHousehold: true,
+        body: { challenge, ...answer },
+      })
+      session.setToken(result.token)
+      return adopt(result.user)
+    },
+    [adopt],
+  )
+
+  const createAccount = useCallback(
+    async (details: NewAccount) => {
+      const result = await api<{ token: string; user: User }>('/auth/register', {
+        method: 'POST',
+        noHousehold: true,
+        body: { ...details, email: details.email.trim(), invite_code: details.invite_code?.trim() || undefined, device_name: deviceName() },
+      })
+      session.setToken(result.token)
+      return adopt(result.user)
+    },
+    [adopt],
+  )
+
+  const setUserFromResponse = useCallback((next: User) => void adopt(next), [adopt])
+
   const signOut = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST', noHousehold: true })
@@ -114,8 +170,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AuthState>(
-    () => ({ status, user, householdId, signInWithToken, completeAppleSignIn, signOut, switchHousehold, refreshUser }),
-    [status, user, householdId, signInWithToken, completeAppleSignIn, signOut, switchHousehold, refreshUser],
+    () => ({
+      status,
+      user,
+      householdId,
+      signInWithToken,
+      completeAppleSignIn,
+      signInWithPassword,
+      completeTwoFactor,
+      createAccount,
+      setUser: setUserFromResponse,
+      signOut,
+      switchHousehold,
+      refreshUser,
+    }),
+    [
+      status,
+      user,
+      householdId,
+      signInWithToken,
+      completeAppleSignIn,
+      signInWithPassword,
+      completeTwoFactor,
+      createAccount,
+      setUserFromResponse,
+      signOut,
+      switchHousehold,
+      refreshUser,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

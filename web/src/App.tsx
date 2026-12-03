@@ -15,6 +15,9 @@ import { ListPage } from '@/pages/ListPage'
 import { CalendarPage } from '@/pages/CalendarPage'
 import { CalendarSettingsPage } from '@/pages/CalendarSettingsPage'
 import { FamilyPage } from '@/pages/FamilyPage'
+import { AccountPage } from '@/pages/AccountPage'
+import { CreateAccountPage } from '@/pages/CreateAccountPage'
+import { EmailVerifiedPage, ForgotPasswordPage, ResetPasswordPage } from '@/pages/PasswordResetPages'
 
 export function App() {
   const { status, user } = useAuth()
@@ -26,6 +29,10 @@ export function App() {
     return (
       <Routes>
         <Route path="/sign-in" element={<SignInPage />} />
+        <Route path="/create-account" element={<CreateAccountPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/email-verified" element={<EmailVerifiedPage />} />
         <Route path="*" element={<Navigate to="/sign-in" replace state={{ from: location.pathname }} />} />
       </Routes>
     )
@@ -35,6 +42,8 @@ export function App() {
     return (
       <Routes>
         <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/email-verified" element={<EmailVerifiedPage />} />
         <Route path="*" element={<Navigate to="/welcome" replace />} />
       </Routes>
     )
@@ -54,9 +63,13 @@ export function App() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="calendar/settings" element={<CalendarSettingsPage />} />
         <Route path="family" element={<FamilyPage />} />
+        <Route path="account" element={<AccountPage />} />
       </Route>
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/email-verified" element={<EmailVerifiedPage />} />
       <Route path="/welcome" element={<WelcomePage />} />
       <Route path="/sign-in" element={<Navigate to="/" replace />} />
+      <Route path="/create-account" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

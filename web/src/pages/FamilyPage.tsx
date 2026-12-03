@@ -193,7 +193,9 @@ function InviteCard() {
   const [role, setRole] = useState<'adult' | 'teen'>('adult')
   const [invite, setInvite] = useState<Invitation | null>(null)
 
-  const message = invite ? `Join ${household?.name} on Parsonage with the code ${invite.code}` : ''
+  const message = invite
+    ? `Join ${household?.name} on Parsonage with the code ${invite.code}. New to Parsonage? Make an account here: ${window.location.origin}/app/create-account?code=${invite.code}`
+    : ''
 
   return (
     <Card>
