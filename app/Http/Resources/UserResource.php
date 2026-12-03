@@ -13,6 +13,10 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'email_verified' => $this->email_verified_at !== null,
+            'has_password' => $this->hasPassword(),
+            'has_apple' => $this->apple_sub !== null,
+            'two_factor_enabled' => $this->hasTwoFactor(),
             'memberships' => $this->whenLoaded('memberships', fn () => $this->memberships->map(fn ($m) => [
                 'id' => $m->id,
                 'role' => $m->role,

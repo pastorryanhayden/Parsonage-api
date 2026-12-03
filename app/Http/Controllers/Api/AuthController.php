@@ -32,8 +32,15 @@ class AuthController extends ApiController
         $user = User::query()->where('apple_sub', $identity->sub)->first();
 
         if (! $user && $identity->email) {
-            // Link an account first made another way (e.g. the dev token command).
-            $user = User::query()->where('email', $identity->email)->whereNull('apple_sub')->first();
+            // Link an account first made another way (email and password, or the
+            // dev token command), but only once that account has confirmed the
+            // email. Otherwise anyone could sign up with your address first and
+            // have your Apple sign-in land in their account.
+            $user = User::query()
+                ->whereRaw('lower(email) = ?', [strtolower($identity->email)])
+                ->whereNull('apple_sub')
+                ->whereNotNull('email_verified_at')
+                ->first();
             $user?->update(['apple_sub' => $identity->sub]);
         }
 
@@ -41,11 +48,21 @@ class AuthController extends ApiController
 
         if (! $user) {
             $isNew = true;
+            $emailFree = $identity->email
+                && ! User::query()->whereRaw('lower(email) = ?', [strtolower($identity->email)])->exists();
+
             $user = User::create([
                 'apple_sub' => $identity->sub,
-                'email' => $identity->email,
+                // If an unconfirmed password account holds this email, this
+                // account starts without one; it can add an email later.
+                'email' => $emailFree ? $identity->email : null,
                 'name' => ($data['name'] ?? null) ?: ($identity->email ? strtok($identity->email, '@') : 'New member'),
             ]);
+
+            if ($emailFree) {
+                // Apple only hands over email addresses it has verified.
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
         } elseif (! empty($data['name']) && $user->name === 'New member') {
             $user->update(['name' => $data['name']]);
         }
