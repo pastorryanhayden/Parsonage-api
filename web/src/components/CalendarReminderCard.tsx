@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { api, errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { reminderTiming } from '@/lib/reminders'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -21,15 +22,6 @@ interface ReminderSettings {
   email_available: boolean
 }
 
-const timing = [
-  [5, '5 minutes before'],
-  [15, '15 minutes before'],
-  [30, '30 minutes before'],
-  [60, '1 hour before'],
-  [120, '2 hours before'],
-  [1440, '24 hours before'],
-] as const
-
 export function CalendarReminderCard({ householdId }: { householdId: number }) {
   const settings = useQuery({
     queryKey: ['reminder-settings', householdId],
@@ -40,7 +32,7 @@ export function CalendarReminderCard({ householdId }: { householdId: number }) {
     <Card>
       <CardHeader>
         <CardTitle>Your calendar reminders</CardTitle>
-        <CardDescription>Get reminders for your events and events for the whole family.</CardDescription>
+        <CardDescription>Set your available channels. Choose which events remind you from the calendar.</CardDescription>
       </CardHeader>
       <CardContent>
         {settings.isPending && <Spinner />}
@@ -81,7 +73,7 @@ function ReminderForm({ settings }: { settings: ReminderSettings }) {
       )}
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={sms} onCheckedChange={setSms} />
-        Text me calendar reminders
+        Allow text reminders
       </label>
       {sms && (
         <Field label="Your mobile number" htmlFor="reminder-phone" hint="Include the country code, like +12175550123. Use your own number. Message frequency varies, and message and data rates may apply. Turn texts off here or reply STOP.">
@@ -90,15 +82,15 @@ function ReminderForm({ settings }: { settings: ReminderSettings }) {
       )}
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={email} onCheckedChange={setEmail} disabled={!user?.email_verified && !email} />
-        Email me calendar reminders
+        Allow email reminders
       </label>
       {!user?.email_verified && <p className="text-muted-foreground text-sm">Confirm your email in your account settings to receive reminders.</p>}
       {(sms || email) && (
-        <Field label="Reminder timing" htmlFor="reminder-timing" hint="All-day events use 9 AM in your family’s time zone.">
+        <Field label="Default reminder timing" htmlFor="reminder-timing" hint="All-day events use 9 AM in your family’s time zone.">
           <Select value={String(minutes)} onValueChange={(value) => setMinutes(Number(value))}>
             <SelectTrigger id="reminder-timing"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {timing.map(([value, label]) => <SelectItem key={value} value={String(value)}>{label}</SelectItem>)}
+              {reminderTiming.map(([value, label]) => <SelectItem key={value} value={String(value)}>{label}</SelectItem>)}
             </SelectContent>
           </Select>
         </Field>

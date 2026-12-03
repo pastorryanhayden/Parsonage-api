@@ -29,8 +29,15 @@ class SendCalendarReminders extends Command
             $local = $now->setTimezone($zone);
             $members = $household->memberships()->whereNotNull('user_id')
                 ->where(fn ($query) => $query->where('reminder_sms', true)->orWhere('reminder_email', true))
-                ->with('user')->get();
+                ->with('user')->get()->keyBy('id');
             if ($members->isEmpty()) {
+                continue;
+            }
+
+            $preferences = DB::table('event_reminder_preferences')
+                ->whereIn('membership_id', $members->keys())
+                ->get()->groupBy('event_id');
+            if ($preferences->isEmpty()) {
                 continue;
             }
 
@@ -43,16 +50,17 @@ class SendCalendarReminders extends Command
                     continue;
                 }
 
-                foreach ($members as $member) {
+                foreach ($preferences->get($event['event_id'], []) as $preference) {
+                    $member = $members[$preference->membership_id];
                     if ($event['member_ids'] && ! in_array($member->id, $event['member_ids'], true)) {
                         continue;
                     }
-                    $due = $start->subMinutes($member->reminder_minutes);
+                    $due = $start->subMinutes($preference->minutes ?? $member->reminder_minutes);
                     if ($due->gt($now) || $due->lt($now->subMinutes(10))) {
                         continue;
                     }
 
-                    $failed = $this->send($telnyx, $member, $event, $start, $zone, $now) || $failed;
+                    $failed = $this->send($telnyx, $member, $event, $preference, $start, $zone, $now) || $failed;
                 }
             }
         }
@@ -60,15 +68,15 @@ class SendCalendarReminders extends Command
         return $failed ? self::FAILURE : self::SUCCESS;
     }
 
-    private function send(Telnyx $telnyx, Membership $member, array $event, CarbonImmutable $start, string $zone, CarbonImmutable $now): bool
+    private function send(Telnyx $telnyx, Membership $member, array $event, object $preference, CarbonImmutable $start, string $zone, CarbonImmutable $now): bool
     {
         $when = $event['all_day']
             ? $start->format('D, M j').' (all day)'
             : $start->setTimezone($zone)->format('D, M j \a\t g:i A T');
         $message = 'Parsonage reminder: '.$event['title'].' — '.$when;
         $destinations = [
-            'sms' => $member->reminder_sms ? $member->reminder_phone : null,
-            'email' => $member->reminder_email && $member->user?->hasVerifiedEmail() ? $member->user->email : null,
+            'sms' => $preference->sms && $member->reminder_sms ? $member->reminder_phone : null,
+            'email' => $preference->email && $member->reminder_email && $member->user?->hasVerifiedEmail() ? $member->user->email : null,
         ];
 
         $failed = false;

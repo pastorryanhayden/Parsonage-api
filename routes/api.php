@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\Api\CalendarSubscriptionController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\EventReminderController;
 use App\Http\Controllers\Api\GroceryItemController;
 use App\Http\Controllers\Api\HouseholdController;
 use App\Http\Controllers\Api\InvitationController;
@@ -100,6 +101,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/week', WeekController::class);
         Route::apiResource('events', EventController::class);
+        Route::get('/events/{event}/my-reminder', [EventReminderController::class, 'show']);
+        Route::put('/events/{event}/my-reminder', [EventReminderController::class, 'update']);
         Route::get('/named-calendars', [NamedCalendarController::class, 'index']);
         Route::post('/named-calendars', [NamedCalendarController::class, 'store']);
         Route::post('/named-calendars/import', [NamedCalendarController::class, 'import'])->middleware('throttle:10,1');

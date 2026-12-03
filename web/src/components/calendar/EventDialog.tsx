@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorDot, Field, Spinner } from '@/components/common'
+import { EventReminder } from './EventReminder'
 import { addHour, blankForm, formFromEvent, moveStart, toInput, validate, type EventFormState } from './eventForm'
 
 export type EventDialogTarget = { mode: 'new'; date: string; calendarId?: number | null } | { mode: 'open'; occurrence: Occurrence }
@@ -75,6 +76,7 @@ function ReadOnlyEvent({ occurrence }: { occurrence: Occurrence }) {
           From {occurrence.calendar ?? 'another calendar'}, so change it there.
         </p>
       </div>
+      <EventReminder eventId={occurrence.event_id} />
     </>
   )
 }
@@ -267,6 +269,8 @@ function EventEditor({ target, onDone }: { target: EventDialogTarget; onDone: ()
           {problem}
         </p>
       )}
+
+      {eventId !== null && <EventReminder eventId={eventId} repeats={repeats} />}
 
       {confirmDelete && target.mode === 'open' ? (
         <div className="bg-muted/50 grid gap-2 rounded-md border p-3">
