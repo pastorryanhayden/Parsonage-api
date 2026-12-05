@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\EventReminderController;
 use App\Http\Controllers\Api\GroceryItemController;
 use App\Http\Controllers\Api\HouseholdController;
 use App\Http\Controllers\Api\InvitationController;
+use App\Http\Controllers\Api\JournalController;
 use App\Http\Controllers\Api\ListController;
 use App\Http\Controllers\Api\ListItemController;
 use App\Http\Controllers\Api\MealPlanController;
@@ -49,6 +50,12 @@ Route::get('/ical/{token}.ics', IcalController::class)
 Route::post('/alexa/{token}', AlexaController::class)
     ->where('token', '[A-Za-z0-9]{40,64}')
     ->middleware([VerifyAlexaRequest::class, ResolveAssistantLink::class.':alexa', 'throttle:60,1']);
+
+// A family journal photo, by the signed link in its entry (works in an image tag).
+Route::get('/journal-photos/{photo}/{size}', [JournalController::class, 'photo'])
+    ->where(['photo' => '[0-9]+', 'size' => 'full|thumb'])
+    ->middleware(['signed', 'throttle:300,1'])
+    ->name('journal-photos.show');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
@@ -106,6 +113,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/named-calendars', [NamedCalendarController::class, 'index']);
         Route::post('/named-calendars', [NamedCalendarController::class, 'store']);
         Route::post('/named-calendars/import', [NamedCalendarController::class, 'import'])->middleware('throttle:10,1');
+
+        // The family journal: shared with everyone in the family.
+        Route::get('/journal', [JournalController::class, 'index']);
+        Route::post('/journal', [JournalController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/journal/{journalEntry}', [JournalController::class, 'show']);
+        Route::patch('/journal/{journalEntry}', [JournalController::class, 'update']);
+        Route::delete('/journal/{journalEntry}', [JournalController::class, 'destroy']);
+        Route::post('/journal/{journalEntry}/photos', [JournalController::class, 'addPhotos'])->middleware('throttle:30,1');
+        Route::delete('/journal-photos/{journalPhoto}', [JournalController::class, 'destroyPhoto']);
 
         Route::get('/calendar-feeds', [CalendarFeedController::class, 'index']);
         Route::post('/calendar-feeds', [CalendarFeedController::class, 'store']);

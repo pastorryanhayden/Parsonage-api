@@ -1,7 +1,7 @@
 // React Query hooks for every Parsonage resource. Mutations invalidate the
 // views they affect, so the week, the store runs and the lists stay in step.
 
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 
 import { api, apiData } from '@/lib/api'
 import type {
@@ -16,6 +16,8 @@ import type {
   GroceryList,
   Household,
   Invitation,
+  JournalEntry,
+  JournalFeed,
   ListItem,
   MealPlan,
   MealKind,
@@ -509,5 +511,56 @@ export function useUpdateGroceryItem() {
     mutationFn: ({ id, ...body }: { id: number; default_store_id?: number | null; section_id?: number | null; is_staple?: boolean; name?: string }) =>
       apiData<GroceryItem>(`/grocery-items/${id}`, { method: 'PATCH', body }),
     onSuccess: () => invalidate('run', 'list', 'grocery-items', 'pantry-check'),
+  })
+}
+
+// ---------- Journal ----------
+
+export function useJournal() {
+  return useInfiniteQuery({
+    queryKey: ['journal'],
+    queryFn: ({ pageParam }) => api<JournalFeed>('/journal', { query: { before: pageParam } }),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => last.next_before,
+  })
+}
+
+/** Words, photos or both. Photos go up as multipart form data. */
+export function useAddJournalEntry() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ body, entry_date, photos }: { body: string; entry_date: string; photos: File[] }) => {
+      const form = new FormData()
+      if (body.trim()) form.append('body', body.trim())
+      form.append('entry_date', entry_date)
+      photos.forEach((photo) => form.append('photos[]', photo))
+      return api<JournalEntry>('/journal', { method: 'POST', body: form })
+    },
+    onSuccess: () => invalidate('journal'),
+  })
+}
+
+export function useUpdateJournalEntry() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: number; body?: string | null; entry_date?: string }) =>
+      api<JournalEntry>(`/journal/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => invalidate('journal'),
+  })
+}
+
+export function useDeleteJournalEntry() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (id: number) => api(`/journal/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate('journal'),
+  })
+}
+
+export function useDeleteJournalPhoto() {
+  const invalidate = useInvalidate()
+  return useMutation({
+    mutationFn: (id: number) => api(`/journal-photos/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidate('journal'),
   })
 }

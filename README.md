@@ -74,6 +74,19 @@ MAIL_FROM_NAME=Parsonage
 With `MAIL_MAILER=log`, emails land in `storage/logs/laravel.log` instead, which is fine for
 testing. Signing up still works if mail isn't set up; the confirmation email just doesn't go.
 
+### Journal photos
+
+Journal photos are re-saved as JPEGs (2048 px on the long side, plus a 480 px thumbnail), which
+also drops location and other camera data. They live on the `local` disk, in
+`storage/app/private/journal`, so include that folder in backups. Set `JOURNAL_DISK` to another
+disk from `config/filesystems.php` (an S3 bucket, say) to keep them elsewhere. Apps load them
+through signed links that last a few hours, so no token is needed to show one.
+
+PHP needs the `gd` and `exif` extensions. A web upload can carry several phone photos at once,
+so allow big requests: `client_max_body_size 100M;` in the site's nginx config, and
+`upload_max_filesize = 25M`, `post_max_size = 100M` and `max_file_uploads = 20` in PHP's
+settings (Forge has fields for the first two).
+
 ## How it's organized
 
 - **Sign-in:** `POST /api/auth/apple` takes Apple's identity token from the app, checks it
@@ -161,6 +174,11 @@ testing. Signing up still works if mail isn't set up; the confirmation email jus
 | GET | /api/week?start=&days=&member_id= | Each day's events and dinner |
 | GET | /api/events?start=&end=&member_id= | Events in a range, repeats expanded |
 | POST, GET {id}, PATCH, DELETE | /api/events | One event; `DELETE ?date=` skips one day, `&following=1` ends the series |
+| GET, POST | /api/journal?before=&limit= | Family journal, newest first; post `body`, `entry_date` and `photos[]` as a form |
+| GET, PATCH, DELETE | /api/journal/{entry} | One entry (the writer or a parent can change it) |
+| POST | /api/journal/{entry}/photos | Add `photos[]` (20 per entry) |
+| DELETE | /api/journal-photos/{photo} | Remove a photo |
+| GET | /api/journal-photos/{photo}/{full\|thumb} | The image itself (signed link, no sign-in) |
 | GET, POST, DELETE | /api/calendar-feeds | Private .ics links |
 | GET | /api/ical/{token}.ics | The feed itself (no sign-in) |
 | GET, POST, PATCH, DELETE | /api/calendar-subscriptions | Outside calendars; `POST {id}/sync` refreshes now |

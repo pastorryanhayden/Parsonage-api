@@ -15,6 +15,10 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    // Where family journal photos are kept. The local disk is private
+    // (storage/app/private) and photos are served through signed links.
+    'journal_disk' => env('JOURNAL_DISK', 'local'),
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
