@@ -32,7 +32,7 @@ export function mockApi(routes: Record<string, Handler>) {
       path,
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
-      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      body: init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(String(init.body)) : undefined,
     }
     calls.push(call)
 

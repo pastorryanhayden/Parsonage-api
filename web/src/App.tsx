@@ -16,6 +16,7 @@ import { CalendarPage } from '@/pages/CalendarPage'
 import { CalendarSettingsPage } from '@/pages/CalendarSettingsPage'
 import { FamilyPage } from '@/pages/FamilyPage'
 import { AccountPage } from '@/pages/AccountPage'
+import { JournalPage } from '@/pages/JournalPage'
 import { CreateAccountPage } from '@/pages/CreateAccountPage'
 import { EmailVerifiedPage, ForgotPasswordPage, ResetPasswordPage } from '@/pages/PasswordResetPages'
 
@@ -62,6 +63,8 @@ export function App() {
         <Route path="lists/:id" element={<ListPage />} />
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="calendar/settings" element={<CalendarSettingsPage />} />
+        <Route path="journal" element={<JournalPage />} />
+        <Route path="journal/new" element={<JournalPage />} />
         <Route path="family" element={<FamilyPage />} />
         <Route path="account" element={<AccountPage />} />
       </Route>

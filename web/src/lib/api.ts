@@ -83,14 +83,16 @@ export async function api<T = unknown>(path: string, options: RequestOptions = {
   if (token) headers.Authorization = `Bearer ${token}`
   const householdId = session.householdId()
   if (householdId && !options.noHousehold) headers['X-Household-Id'] = String(householdId)
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData (photo uploads) sets its own multipart Content-Type with the boundary.
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     })
   } catch {
     throw new ApiError(0, 'Can’t reach Parsonage right now. Check your connection.')
