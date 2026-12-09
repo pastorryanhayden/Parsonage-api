@@ -32,11 +32,22 @@ const walmartRun: StoreRun = {
   store: haydens.stores[0],
   either: [item(3, 'Bananas', { grocery_item: { id: 103, name: 'Bananas', default_store_id: null, section_id: 100, is_staple: false, aliases: [] } })],
   sections: [
-    { section: { id: 101, name: 'Dairy', sort: 2 }, items: [item(1, 'Milk', { qty: '1', unit: 'gal' })] },
+    {
+      section: { id: 101, name: 'Dairy', sort: 2 },
+      items: [
+        item(1, 'Milk', { qty: '1', unit: 'gal' }),
+        item(4, 'Cheese', {
+          recipes: [
+            { id: 7, name: 'Lasagna', note: 'mozzarella' },
+            { id: 8, name: 'Tacos', note: null },
+          ],
+        }),
+      ],
+    },
     { section: { id: 100, name: 'Produce', sort: 1 }, items: [item(2, 'Onions', { list_name: 'Chili night' })] },
   ],
   in_cart: [],
-  remaining: 3,
+  remaining: 4,
 }
 
 function setup() {
@@ -60,8 +71,18 @@ describe('groceries', () => {
     expect(await screen.findByText('Dairy')).toBeInTheDocument()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(headings).toEqual(['Which store? Pick once and it’s remembered.', 'Dairy', 'Produce'])
-    expect(screen.getByText(/3 to get · walking back to front/)).toBeInTheDocument()
+    expect(screen.getByText(/4 to get · walking back to front/)).toBeInTheDocument()
     expect(screen.getByText('Chili night')).toBeInTheDocument()
+  })
+
+  it('says which recipes an item is for and links to them', async () => {
+    setup()
+    renderApp(<App />, { route: '/groceries' })
+
+    const lasagna = await screen.findByRole('link', { name: 'Lasagna' })
+    expect(lasagna).toHaveAttribute('href', '/recipes/7')
+    expect(screen.getByRole('link', { name: 'Tacos' })).toHaveAttribute('href', '/recipes/8')
+    expect(lasagna.closest('span')?.parentElement).toHaveTextContent('For Lasagna (mozzarella), Tacos')
   })
 
   it('puts an item in the cart when ticked', async () => {

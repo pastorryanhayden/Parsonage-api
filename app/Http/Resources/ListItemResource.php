@@ -18,6 +18,12 @@ class ListItemResource extends JsonResource
             'qty' => $this->qty,
             'unit' => $this->unit,
             'note' => $this->note,
+            // Which recipes this is for, so "cheese" reads "for Tacos: shredded cheddar".
+            'recipes' => $this->whenLoaded('recipes', fn () => $this->recipes->map(fn ($recipe) => [
+                'id' => $recipe->id,
+                'name' => $recipe->name,
+                'note' => $recipe->pivot->note,
+            ])->values()),
             'status' => $this->status,
             'source' => $this->source,
             'added_by' => $this->addedBy?->name,

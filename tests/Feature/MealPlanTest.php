@@ -151,6 +151,54 @@ class MealPlanTest extends TestCase
             ->assertJsonPath('summary', '0 items added, 1 already on the list.');
     }
 
+    public function test_list_items_say_which_recipes_they_are_for(): void
+    {
+        [, $family] = $this->startFamily();
+        $walmart = $this->store($family, 'Walmart');
+        $list = $this->groceriesListId();
+
+        $cheese = $this->postJson('/api/grocery-items', ['name' => 'Cheese', 'default_store_id' => $walmart->id])->json('id');
+        $tacos = $this->recipe(['name' => 'Tacos', 'ingredients' => [
+            ['grocery_item_id' => $cheese, 'qty' => 1, 'unit' => 'bag', 'note' => 'shredded cheddar'],
+        ]]);
+        $lasagna = $this->recipe(['name' => 'Lasagna', 'ingredients' => [
+            ['grocery_item_id' => $cheese, 'qty' => 1, 'unit' => 'bag', 'note' => 'mozzarella'],
+            ['name' => 'Noodles'],
+        ]]);
+        $pancakes = $this->recipe(['name' => 'Pancakes', 'ingredients' => [['name' => 'Milk', 'qty' => 1, 'unit' => 'cup']]]);
+
+        $this->postJson("/api/lists/{$list}/items", ['name' => 'Milk'])->assertCreated();
+        $this->putJson('/api/meal-plan/2026-12-07', ['recipe_id' => $tacos]);
+        $this->putJson('/api/meal-plan/2026-12-08', ['recipe_id' => $lasagna]);
+        $this->putJson('/api/meal-plan/2026-12-09', ['recipe_id' => $pancakes]);
+        $this->postJson('/api/meal-plan/build-list', ['start' => '2026-12-06'])->assertOk();
+
+        // One cheese row for both recipes, each with its own wording.
+        $run = $this->getJson("/api/stores/{$walmart->id}/run")->assertOk();
+        $cheeseRow = collect($run->json('sections'))->flatMap(fn ($s) => $s['items'])->firstWhere('grocery_item.name', 'Cheese');
+        $this->assertSame([
+            ['id' => $lasagna, 'name' => 'Lasagna', 'note' => 'mozzarella'],
+            ['id' => $tacos, 'name' => 'Tacos', 'note' => 'shredded cheddar'],
+        ], $cheeseRow['recipes']);
+
+        // Hand-added milk isn't doubled, but now says it's for pancakes too.
+        $items = collect($this->getJson("/api/lists/{$list}")->json('items'));
+        $this->assertSame(1, $items->where('grocery_item.name', 'Milk')->count());
+        $this->assertSame(['Pancakes'], collect($items->firstWhere('grocery_item.name', 'Milk')['recipes'])->pluck('name')->all());
+
+        // Checking it off keeps the recipes on the row.
+        $this->patchJson("/api/list-items/{$cheeseRow['id']}", ['status' => 'in_cart'])
+            ->assertOk()
+            ->assertJsonCount(2, 'recipes');
+
+        // A rebuild after a swap drops the old recipe from the row.
+        $this->patchJson("/api/list-items/{$cheeseRow['id']}", ['status' => 'needed'])->assertOk();
+        $this->deleteJson('/api/meal-plan/2026-12-08')->assertNoContent();
+        $this->postJson('/api/meal-plan/build-list', ['start' => '2026-12-06'])->assertOk();
+        $cheeseRow = collect($this->getJson("/api/lists/{$list}")->json('items'))->firstWhere('grocery_item.name', 'Cheese');
+        $this->assertSame(['Tacos'], collect($cheeseRow['recipes'])->pluck('name')->all());
+    }
+
     public function test_a_night_can_be_marked_out_with_an_optional_note(): void
     {
         $this->startFamily();

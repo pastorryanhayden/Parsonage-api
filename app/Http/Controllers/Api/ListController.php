@@ -24,7 +24,7 @@ class ListController extends ApiController
 
     public function show(GroceryList $list): ListResource
     {
-        return new ListResource($list->load(['items' => fn ($q) => $q->orderBy('status')->orderBy('id'), 'items.groceryItem', 'items.addedBy', 'items.checkedBy']));
+        return new ListResource($list->load(['items' => fn ($q) => $q->orderBy('status')->orderBy('id'), 'items.groceryItem', 'items.addedBy', 'items.checkedBy', 'items.recipes']));
     }
 
     public function store(Request $request): JsonResponse

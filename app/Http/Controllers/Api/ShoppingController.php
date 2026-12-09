@@ -47,7 +47,7 @@ class ShoppingController extends ApiController
         return ListItemResource::collection(
             ListItem::query()
                 ->where('status', 'pantry_check')
-                ->with(['groceryItem', 'list'])
+                ->with(['groceryItem', 'list', 'recipes'])
                 ->get()
                 ->sortBy(fn ($i) => mb_strtolower($i->groceryItem->name))
                 ->values()

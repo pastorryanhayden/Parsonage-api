@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  * planned servings, merge by grocery item and unit, send staples to the
  * pantry check, and add the rest with each item's default store.
  *
+ * Each item remembers which recipes it's for, so "cheese" can read
+ * "for Tacos: shredded cheddar" in the store.
+ *
  * Re-running replaces the earlier plan items that haven't gone in the cart,
  * so swapping a night and rebuilding fixes the list. Nights marked out
  * (a party, eating out) are skipped.
@@ -58,6 +61,7 @@ class ListBuilder
                 if (isset($lines[$key])) {
                     $merged++;
                     $lines[$key]['qty'] = $this->sum($lines[$key]['qty'], $qty);
+                    $lines[$key]['recipes'][$recipe->id] ??= $ingredient->note;
 
                     continue;
                 }
@@ -66,6 +70,7 @@ class ListBuilder
                     'item' => $ingredient->groceryItem,
                     'unit' => $unit,
                     'qty' => $qty,
+                    'recipes' => [$recipe->id => $ingredient->note],
                 ];
             }
         }
@@ -81,8 +86,8 @@ class ListBuilder
                 ->where(fn ($q) => $q
                     ->where(fn ($q) => $q->where('source', '!=', 'plan')->where('status', 'needed'))
                     ->orWhere('status', 'in_cart'))
-                ->pluck('grocery_item_id')
-                ->flip();
+                ->get()
+                ->keyBy('grocery_item_id');
 
             $added = $pantry = $skipped = 0;
 
@@ -90,12 +95,14 @@ class ListBuilder
                 $item = $line['item'];
 
                 if ($alreadyListed->has($item->id)) {
+                    // Still say which recipes it's for, even when it was added by hand.
+                    $alreadyListed[$item->id]->recipes()->syncWithoutDetaching($this->pivot($line['recipes']));
                     $skipped++;
 
                     continue;
                 }
 
-                ListItem::create([
+                $listItem = ListItem::create([
                     'list_id' => $list->id,
                     'grocery_item_id' => $item->id,
                     'store_id' => $item->default_store_id,
@@ -105,6 +112,8 @@ class ListBuilder
                     'source' => 'plan',
                     'added_by_membership_id' => $by?->id,
                 ]);
+
+                $listItem->recipes()->attach($this->pivot($line['recipes']));
 
                 $item->is_staple ? $pantry++ : $added++;
             }
@@ -120,6 +129,12 @@ class ListBuilder
                 'summary' => $this->summary($added, $merged, $pantry, $skipped, $nightsOut),
             ];
         });
+    }
+
+    /** @param  array<int, ?string>  $recipes  recipe id => that recipe's note on the ingredient */
+    private function pivot(array $recipes): array
+    {
+        return collect($recipes)->map(fn ($note) => ['note' => $note])->all();
     }
 
     private function sum(?float $a, ?float $b): ?float
