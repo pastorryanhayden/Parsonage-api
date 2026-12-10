@@ -40,6 +40,8 @@ class GetWeek extends FamilyTool
                 'for' => $e['member_ids'] ? $this->names($e['member_ids']) : 'whole family',
                 'location' => $e['location'],
                 'from_calendar' => $e['calendar'],
+                'repeats' => $e['repeats'],
+                'read_only' => $e['read_only'],
                 'event_id' => $e['event_id'],
             ]))->all(),
         ], $result['days']);

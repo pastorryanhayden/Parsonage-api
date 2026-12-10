@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Services\Calendar\EventInput;
+use App\Services\Calendar\EventRemover;
 use App\Services\Calendar\Occurrences;
-use App\Services\Calendar\RRule;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -82,7 +82,7 @@ class EventController extends ApiController
      * Delete the event. For a repeating one, ?date=2026-12-14 skips just that day,
      * and adding &following=1 ends the series before that day.
      */
-    public function destroy(Request $request, Event $event, Occurrences $occurrences): JsonResponse
+    public function destroy(Request $request, Event $event, EventRemover $remover): JsonResponse
     {
         $this->ensureEditable($event);
 
@@ -91,34 +91,7 @@ class EventController extends ApiController
             'following' => ['nullable', 'boolean'],
         ]);
 
-        if (! $event->rrule || empty($data['date'])) {
-            $event->delete();
-
-            return response()->json(null, 204);
-        }
-
-        $tz = $this->tz();
-        [$first] = $occurrences->firstSpan($event, $tz);
-
-        if ($request->boolean('following')) {
-            if ($data['date'] <= $first->toDateString()) {
-                $event->delete();
-
-                return response()->json(null, 204);
-            }
-
-            $lastDay = CarbonImmutable::parse($data['date'], $tz)->subDay();
-            $until = $event->all_day
-                ? $lastDay->format('Ymd')
-                : $lastDay->endOfDay()->utc()->format('Ymd\THis\Z');
-
-            $event->rrule = RRule::withUntil($event->rrule, $until);
-            $event->exdates = array_values(array_filter($event->exdates ?? [], fn ($d) => $d < $data['date'])) ?: null;
-        } else {
-            $event->exdates = array_values(array_unique([...($event->exdates ?? []), $data['date']]));
-        }
-
-        $event->save();
+        $remover->remove($event, $data['date'] ?? null, $request->boolean('following'), $this->tz());
 
         return response()->json(null, 204);
     }
