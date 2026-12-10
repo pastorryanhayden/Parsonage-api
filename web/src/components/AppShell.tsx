@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router'
-import { CalendarDays, ChevronDown, Home, LogOut, ShieldCheck, ShoppingCart, Users, UtensilsCrossed } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronDown, Home, LogOut, ShieldCheck, ShoppingCart, Users, UtensilsCrossed } from 'lucide-react'
 
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -20,6 +20,7 @@ const NAV = [
   { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   { to: '/meals', label: 'Meals', icon: UtensilsCrossed },
   { to: '/groceries', label: 'Groceries', icon: ShoppingCart },
+  { to: '/journal', label: 'Journal', icon: BookOpen },
   { to: '/family', label: 'Family', icon: Users },
 ]
 
@@ -100,7 +101,7 @@ export function AppShell() {
         </main>
       </div>
 
-      <nav className="bg-background/95 supports-[backdrop-filter]:bg-background/80 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="bg-background/95 supports-[backdrop-filter]:bg-background/80 fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {NAV.map((item) => (
           <NavLink
             key={item.to}

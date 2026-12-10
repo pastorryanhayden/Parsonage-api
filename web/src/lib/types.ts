@@ -287,3 +287,29 @@ export interface Invitation {
   role: 'adult' | 'teen'
   expires_at: string
 }
+
+export interface JournalPhoto {
+  id: number
+  width: number
+  height: number
+  /** Signed links: they work in an <img> without the token, for a few hours. */
+  url: string
+  thumb_url: string
+}
+
+export interface JournalEntry {
+  id: number
+  entry_date: string
+  body: string | null
+  author: { membership_id: number | null; name: string | null; color: string | null }
+  /** You wrote it, or you're a parent. */
+  can_edit: boolean
+  photos: JournalPhoto[]
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface JournalFeed {
+  entries: JournalEntry[]
+  next_before: number | null
+}
