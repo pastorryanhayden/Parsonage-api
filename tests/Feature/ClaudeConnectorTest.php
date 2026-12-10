@@ -58,7 +58,7 @@ class ClaudeConnectorTest extends TestCase
 
         $this->assertEqualsCanonicalizing([
             'get-week', 'get-grocery-list', 'add-to-grocery-list', 'remove-from-grocery-list',
-            'find-recipes', 'plan-dinner', 'build-grocery-list', 'add-event',
+            'find-recipes', 'plan-dinner', 'build-grocery-list', 'add-event', 'delete-event',
         ], $tools->all());
     }
 
@@ -136,6 +136,40 @@ class ClaudeConnectorTest extends TestCase
         $wrong = $this->mcp('tools/call', ['name' => 'add-event', 'arguments' => ['title' => 'X', 'starts_at' => '2026-12-04 18:00', 'people' => ['Bob']]]);
         $this->assertTrue($wrong->json('result.isError'));
         $this->assertStringContainsString('The family is: Ryan, Molly', $wrong->json('result.content.0.text'));
+    }
+
+    public function test_claude_can_delete_an_event_and_must_say_which_repeats(): void
+    {
+        $this->startFamily();
+        $this->connect();
+
+        $once = $this->useTool('add-event', ['title' => 'Dentist', 'starts_at' => '2026-12-08 09:00'])['event_id'];
+        $piano = $this->useTool('add-event', ['title' => 'Piano', 'starts_at' => '2026-12-01 16:00', 'repeat' => 'FREQ=WEEKLY;BYDAY=TU'])['event_id'];
+
+        $week = $this->useTool('get-week', ['start' => '2026-12-08', 'days' => 1]);
+        $piano8 = collect($week['days'][0]['events'])->firstWhere('title', 'Piano');
+        $this->assertSame($piano, $piano8['event_id']);
+        $this->assertTrue($piano8['repeats']);
+
+        $this->assertSame(['deleted' => 'Dentist'], $this->useTool('delete-event', ['event_id' => $once]));
+
+        // A repeating event needs to know how much to take off.
+        $unclear = $this->mcp('tools/call', ['name' => 'delete-event', 'arguments' => ['event_id' => $piano]]);
+        $this->assertTrue($unclear->json('result.isError'));
+        $this->assertStringContainsString('repeats', $unclear->json('result.content.0.text'));
+
+        $this->useTool('delete-event', ['event_id' => $piano, 'scope' => 'one', 'date' => '2026-12-08']);
+        $this->useTool('delete-event', ['event_id' => $piano, 'scope' => 'following', 'date' => '2026-12-22']);
+
+        $december = collect($this->useTool('get-week', ['start' => '2026-12-01', 'days' => 31])['days'])
+            ->filter(fn ($day) => collect($day['events'])->contains('title', 'Piano'))
+            ->pluck('date')->values()->all();
+        $this->assertSame(['2026-12-01', '2026-12-15'], $december);
+
+        $this->assertSame(['deleted' => 'Piano'], $this->useTool('delete-event', ['event_id' => $piano, 'scope' => 'all']));
+
+        $missing = $this->mcp('tools/call', ['name' => 'delete-event', 'arguments' => ['event_id' => $piano, 'scope' => 'all']]);
+        $this->assertTrue($missing->json('result.isError'));
     }
 
     public function test_a_revoked_or_unknown_link_is_refused(): void

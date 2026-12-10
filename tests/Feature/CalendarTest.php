@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -86,6 +87,19 @@ class CalendarTest extends TestCase
 
         $this->deleteJson("/api/events/{$id}")->assertNoContent();
         $this->getJson('/api/events?start=2026-12-01&end=2026-12-31')->assertJsonCount(0);
+    }
+
+    public function test_deleting_an_event_takes_its_reminder_choices_with_it(): void
+    {
+        [, , $ryan] = $this->startFamily();
+
+        $id = $this->postJson('/api/events', ['title' => 'Dentist', 'starts_at' => '2026-12-08 09:00'])->assertCreated()->json('id');
+        DB::table('event_reminder_preferences')->insert(['event_id' => $id, 'membership_id' => $ryan->id, 'sms' => false, 'email' => true, 'minutes' => 60]);
+
+        $this->deleteJson("/api/events/{$id}")->assertNoContent();
+
+        $this->getJson("/api/events/{$id}")->assertNotFound();
+        $this->assertDatabaseMissing('event_reminder_preferences', ['event_id' => $id]);
     }
 
     public function test_birthdays_repeat_yearly_as_all_day_events(): void

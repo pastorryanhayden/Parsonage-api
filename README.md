@@ -135,7 +135,7 @@ settings (Forge has fields for the first two).
   `POST /api/assistant-links` with `kind` `claude` or `alexa`). The link is shown once, acts as
   the parent who made it, and can be turned off. Claude uses it as a custom connector: an MCP
   server at `/mcp/{token}` with tools to read the week, read, add to and remove from the
-  grocery list, find recipes, plan dinners, build the list and add events. Alexa uses
+  grocery list, find recipes, plan dinners, build the list, and add or delete events. Alexa uses
   `/api/alexa/{token}` as a private skill's endpoint; every request must carry Amazon's
   signature. Items added this way are marked as coming from Claude or Alexa.
 
