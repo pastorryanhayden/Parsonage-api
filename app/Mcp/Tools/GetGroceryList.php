@@ -23,12 +23,14 @@ class GetGroceryList extends FamilyTool
             ->whereHas('list', fn ($q) => $q->whereNull('archived_at'))
             ->whereIn('status', ['needed', 'pantry_check'])
             ->when($store, fn ($q) => $q->where(fn ($w) => $w->where('store_id', $store->id)->orWhereNull('store_id')))
-            ->with(['groceryItem', 'store', 'list'])
+            ->with(['groceryItem', 'store', 'list', 'recipes'])
             ->orderBy('id')
             ->get();
 
         $line = fn (ListItem $i) => trim(($i->qty ? rtrim(rtrim((string) $i->qty, '0'), '.').' ' : '').($i->unit ? $i->unit.' ' : '').$i->groceryItem->name
-            .($i->note ? " ({$i->note})" : '').($i->list->kind !== 'groceries' ? " [{$i->list->name}]" : ''));
+            .($i->note ? " ({$i->note})" : '')
+            .($i->recipes->isNotEmpty() ? ' for '.$i->recipes->pluck('name')->join(', ', ' and ') : '')
+            .($i->list->kind !== 'groceries' ? " [{$i->list->name}]" : ''));
 
         $needed = $items->where('status', 'needed');
 

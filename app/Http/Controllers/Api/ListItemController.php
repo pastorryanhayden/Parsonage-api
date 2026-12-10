@@ -38,7 +38,7 @@ class ListItemController extends ApiController
 
         [$listItem, $already] = $quickAdd->add($list, $item, $this->member(), $data['source'] ?? 'manual', $data);
 
-        $resource = new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy']));
+        $resource = new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy', 'recipes']));
 
         return $already
             ? $resource->additional(['already_on_list' => true])->response()
@@ -74,7 +74,7 @@ class ListItemController extends ApiController
             $listItem->groceryItem->update(['default_store_id' => $data['store_id']]);
         }
 
-        return new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy', 'checkedBy']));
+        return new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy', 'checkedBy', 'recipes']));
     }
 
     public function destroy(ListItem $listItem): JsonResponse

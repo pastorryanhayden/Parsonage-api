@@ -73,6 +73,12 @@ export interface GroceryItem {
 
 export type ListItemStatus = 'needed' | 'pantry_check' | 'in_cart'
 
+export interface ListItemRecipe {
+  id: number
+  name: string
+  note: string | null
+}
+
 export interface ListItem {
   id: number
   list_id: number
@@ -82,6 +88,8 @@ export interface ListItem {
   qty: number | string | null
   unit: string | null
   note: string | null
+  /** The planned recipes that put it on the list, with each recipe's wording for it. */
+  recipes?: ListItemRecipe[]
   status: ListItemStatus
   source: string
   added_by: string | null

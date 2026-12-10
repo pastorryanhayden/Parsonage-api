@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToHousehold;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ListItem extends Model
 {
@@ -50,5 +51,14 @@ class ListItem extends Model
     public function checkedBy(): BelongsTo
     {
         return $this->belongsTo(Membership::class, 'checked_by_membership_id');
+    }
+
+    /** The planned recipes that put this item on the list, with each recipe's wording for it. */
+    public function recipes(): BelongsToMany
+    {
+        return $this->belongsToMany(Recipe::class, 'list_item_recipes')
+            ->withPivot('note')
+            ->withTimestamps()
+            ->orderBy('recipes.name');
     }
 }

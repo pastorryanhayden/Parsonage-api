@@ -21,7 +21,7 @@ class StoreRun
             ->whereIn('status', ['needed', 'in_cart'])
             ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
             ->whereHas('list', fn ($q) => $q->whereNull('archived_at'))
-            ->with(['groceryItem.section', 'list', 'addedBy', 'checkedBy'])
+            ->with(['groceryItem.section', 'list', 'addedBy', 'checkedBy', 'recipes'])
             ->get();
 
         $needed = $items->where('status', 'needed');
