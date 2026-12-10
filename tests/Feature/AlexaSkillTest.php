@@ -74,17 +74,18 @@ class AlexaSkillTest extends TestCase
             ->assertJsonPath('items.0.added_by', 'Ryan');
     }
 
-    public function test_reading_the_list_by_store(): void
+    public function test_reading_the_list(): void
     {
-        [, $household] = $this->startFamily();
-        $this->postJson('/api/lists/'.$this->groceriesListId().'/items', ['name' => 'Bananas', 'store_id' => $this->store($household, 'Aldi')->id])->assertCreated();
-        $this->postJson('/api/lists/'.$this->groceriesListId().'/items', ['name' => 'Dog food', 'store_id' => $this->store($household, 'Walmart')->id])->assertCreated();
-        $this->postJson('/api/lists/'.$this->groceriesListId().'/items', ['name' => 'Tape'])->assertCreated();
+        $this->startFamily();
+        foreach (['Bananas', 'Dog food', 'Tape'] as $name) {
+            $this->postJson('/api/lists/'.$this->groceriesListId().'/items', ['name' => $name])->assertCreated();
+        }
         $this->connect();
 
-        $this->assertSame('3 things on the list. At Aldi: Bananas. At Walmart: Dog food. From either store: Tape.', $this->says($this->intent('ReadListIntent')));
-        $this->assertSame('2 things on the list. At Walmart: Dog food. From either store: Tape.', $this->says($this->intent('ReadListIntent', ['store' => 'walmart'])));
-        $this->assertSame("I don't know a store called Target. Your stores are Walmart and Aldi.", $this->says($this->intent('ReadListIntent', ['store' => 'Target'])));
+        $this->assertSame('3 things on the list. Bananas, Dog food and Tape.', $this->says($this->intent('ReadListIntent')));
+
+        // Everything is on every store's run, so naming a store reads the same list.
+        $this->assertSame('3 things on the list. Bananas, Dog food and Tape.', $this->says($this->intent('ReadListIntent', ['store' => 'walmart'])));
     }
 
     public function test_an_empty_list(): void

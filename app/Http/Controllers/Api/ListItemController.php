@@ -14,9 +14,8 @@ use Illuminate\Validation\Rule;
 class ListItemController extends ApiController
 {
     /**
-     * Quick add: "paper towels" by name (or a grocery_item_id). A known item
-     * lands on its store; a new one goes to "Either" unless a store is given,
-     * and then it remembers that store next time.
+     * Quick add: "paper towels" by name (or a grocery_item_id). It shows at
+     * every store; store_id is still accepted from older app builds and ignored.
      */
     public function store(Request $request, GroceryList $list, QuickAdd $quickAdd): JsonResponse
     {
@@ -66,13 +65,17 @@ class ListItemController extends ApiController
             $checked = $data['status'] === 'in_cart';
             $listItem->checked_at = $checked ? now() : null;
             $listItem->checked_by_membership_id = $checked ? $this->member()->id : null;
+
+            // store_id records where it was checked off. Every needed item
+            // shows at every store, so a returned item forgets it.
+            if (! $checked) {
+                $data['store_id'] = null;
+            }
         }
 
+        // remember_store is still accepted from older app builds, but items
+        // no longer belong to a store.
         $listItem->fill(collect($data)->except('remember_store')->all())->save();
-
-        if (($data['remember_store'] ?? false) && ! empty($data['store_id'])) {
-            $listItem->groceryItem->update(['default_store_id' => $data['store_id']]);
-        }
 
         return new ListItemResource($listItem->load(['groceryItem', 'list', 'addedBy', 'checkedBy', 'recipes']));
     }

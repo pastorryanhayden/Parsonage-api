@@ -103,8 +103,12 @@ class MealPlanTest extends TestCase
         $this->assertEquals(4, $beefRow['qty']); // 2 lb (tacos doubled) + 2 lb (chili)
         $this->assertSame('plan', $beefRow['source']);
 
-        // New items with no store wait in Either.
-        $this->assertEqualsCanonicalizing(['Kidney beans', 'Taco shells'], collect($run->json('either'))->pluck('grocery_item.name')->all());
+        // Everything from the plan is on the run, whatever store it was last bought at.
+        $this->assertEqualsCanonicalizing(
+            ['Ground beef', 'Kidney beans', 'Taco shells'],
+            collect($run->json('sections'))->flatMap(fn ($s) => $s['items'])->pluck('grocery_item.name')->all(),
+        );
+        $run->assertJsonCount(0, 'either');
 
         $this->getJson('/api/pantry-check')->assertJsonCount(1)->assertJsonPath('0.grocery_item.name', 'Salt');
     }
@@ -259,7 +263,6 @@ class MealPlanTest extends TestCase
 
         $run = $this->getJson("/api/stores/{$aldi->id}/run")->assertOk();
         $names = collect($run->json('sections'))->flatMap(fn ($s) => $s['items'])
-            ->merge($run->json('either'))
             ->pluck('grocery_item.name')
             ->all();
         $this->assertSame(['Broth'], $names);

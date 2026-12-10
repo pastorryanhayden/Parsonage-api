@@ -14,47 +14,58 @@ class GroceryListTest extends TestCase
         return Section::withoutGlobalScopes()->where('name', $name)->value('id');
     }
 
-    public function test_a_new_item_lands_in_either_until_it_learns_its_store(): void
+    public function test_every_needed_item_shows_at_every_store(): void
     {
         [, $family] = $this->startFamily();
         $list = $this->groceriesListId();
         $aldi = $this->store($family, 'Aldi');
+        $walmart = $this->store($family, 'Walmart');
 
-        $added = $this->postJson("/api/lists/{$list}/items", ['name' => 'Shredded cheese'])
+        // An older app build may still send a store: it's ignored.
+        $added = $this->postJson("/api/lists/{$list}/items", ['name' => 'Shredded cheese', 'store_id' => $aldi->id])
             ->assertCreated()
             ->assertJsonPath('store_id', null)
             ->assertJsonPath('added_by', 'Ryan');
 
-        $this->getJson("/api/stores/{$aldi->id}/run")
-            ->assertJsonCount(1, 'either')
-            ->assertJsonPath('either.0.grocery_item.name', 'Shredded cheese');
+        $this->patchJson('/api/grocery-items/'.$added->json('grocery_item.id'), ['section_id' => $this->section('Dairy')])->assertOk();
 
-        // One tap teaches it Aldi, and the open row moves.
-        $this->patchJson('/api/grocery-items/'.$added->json('grocery_item.id'), [
-            'default_store_id' => $aldi->id,
-            'section_id' => $this->section('Dairy'),
-        ])->assertOk();
+        foreach ([$aldi, $walmart] as $store) {
+            $this->getJson("/api/stores/{$store->id}/run")
+                ->assertOk()
+                ->assertJsonCount(0, 'either')
+                ->assertJsonPath('remaining', 1)
+                ->assertJsonPath('sections.0.section.name', 'Dairy')
+                ->assertJsonPath('sections.0.items.0.grocery_item.name', 'Shredded cheese');
+        }
 
-        $run = $this->getJson("/api/stores/{$aldi->id}/run")->assertOk();
-        $run->assertJsonCount(0, 'either')
-            ->assertJsonPath('sections.0.section.name', 'Dairy')
-            ->assertJsonPath('sections.0.items.0.grocery_item.name', 'Shredded cheese');
-
-        // Next time it goes straight to Aldi, matched without case.
+        // Matched without case, so it isn't added twice.
         $this->postJson("/api/lists/{$list}/items", ['name' => 'shredded CHEESE'])->assertOk()->assertJsonPath('already_on_list', true);
-        $this->patchJson('/api/list-items/'.$added->json('id'), ['status' => 'in_cart'])->assertOk();
-        $this->postJson("/api/lists/{$list}/items", ['name' => 'shredded cheese'])->assertCreated()->assertJsonPath('store_id', $aldi->id);
     }
 
-    public function test_quick_add_with_a_store_remembers_it(): void
+    public function test_checking_off_remembers_which_store_it_was_bought_at(): void
     {
         [, $family] = $this->startFamily();
         $list = $this->groceriesListId();
+        $aldi = $this->store($family, 'Aldi');
         $walmart = $this->store($family, 'Walmart');
 
-        $this->postJson("/api/lists/{$list}/items", ['name' => 'Paper towels', 'store_id' => $walmart->id])->assertCreated();
+        $milk = $this->postJson("/api/lists/{$list}/items", ['name' => 'Milk'])->json('id');
+        $this->postJson("/api/lists/{$list}/items", ['name' => 'Bread']);
 
-        $this->getJson('/api/grocery-items?search=paper')->assertJsonPath('0.default_store_id', $walmart->id);
+        $this->patchJson("/api/list-items/{$milk}", ['status' => 'in_cart', 'store_id' => $aldi->id])
+            ->assertOk()
+            ->assertJsonPath('store_id', $aldi->id);
+
+        // In Aldi's cart, gone from both runs.
+        $this->getJson("/api/stores/{$aldi->id}/run")->assertJsonPath('remaining', 1)->assertJsonPath('in_cart.0.grocery_item.name', 'Milk');
+        $this->getJson("/api/stores/{$walmart->id}/run")->assertJsonPath('remaining', 1)->assertJsonCount(0, 'in_cart');
+
+        // Finishing at Walmart leaves Aldi's cart alone.
+        $this->postJson("/api/stores/{$walmart->id}/run/finish")->assertOk()->assertJsonPath('cleared', 0);
+
+        // Put back: it's needed at every store again.
+        $this->patchJson("/api/list-items/{$milk}", ['status' => 'needed'])->assertOk()->assertJsonPath('store_id', null);
+        $this->getJson("/api/stores/{$walmart->id}/run")->assertJsonPath('remaining', 2);
     }
 
     public function test_aliases_match_typed_names_and_typeahead(): void

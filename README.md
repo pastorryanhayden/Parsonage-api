@@ -109,10 +109,13 @@ settings (Forge has fields for the first two).
   `POST /api/invitations` makes an invite code; `POST /api/invitations/{code}/accept` joins.
   `POST /api/members` adds a kid with no login. Everything else is scoped to the current
   family (`X-Household-Id` header, or your first family), so one family never sees another's data.
-- **Grocery items** remember their store, section and staple flag. A new item waits in
-  "Either" until someone picks a store once.
-- **Lists:** Groceries plus person and event lists. `GET /api/stores/{store}/run` is the
-  Walmart tab or the Aldi tab: every open list, grouped by section in walking order.
+- **Grocery items** remember their section and staple flag. They don't belong to a store:
+  everything on the list can be bought at either one.
+- **Lists:** Groceries plus person and event lists. `GET /api/stores/{store}/run` is "I'm at
+  Walmart" or "I'm at Aldi": every needed item on every open list, grouped by section in that
+  store's walking order. Checking an item off records the store (`store_id`), so each store's
+  "In the cart" and `POST /api/stores/{store}/run/finish` cover only what was bought there.
+  The run's `either` list is always empty; it stays for older iPhone builds.
 - **Meals:** recipes (full, or quick like Chick-fil-a), `PUT /api/meal-plan/{date}` for a
   recipe or free text, and `POST /api/meal-plan/build-list` for "Build my list": scale to
   servings, merge, staples to `GET /api/pantry-check`, the rest onto the store runs.
