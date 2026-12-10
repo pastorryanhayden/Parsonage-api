@@ -10,7 +10,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Add items to the Groceries list (or another open list by name). Known items go to the store they\'re usually bought at; new ones wait under "Either" unless a store is given. Items already on the list aren\'t added twice.')]
+#[Description('Add items to the Groceries list (or another open list by name). Items show at every store. Items already on the list aren\'t added twice.')]
 class AddToGroceryList extends FamilyTool
 {
     public function handle(Request $request, QuickAdd $quickAdd): Response
@@ -18,11 +18,8 @@ class AddToGroceryList extends FamilyTool
         $data = $request->validate([
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['string', 'max:100'],
-            'store' => ['nullable', 'string', 'max:100'],
             'list' => ['nullable', 'string', 'max:100'],
         ]);
-
-        $storeId = isset($data['store']) ? $this->store($data['store'])->id : null;
 
         $list = isset($data['list'])
             ? GroceryList::query()->open()->whereRaw('lower(name) = ?', [mb_strtolower($data['list'])])->first()
@@ -40,9 +37,8 @@ class AddToGroceryList extends FamilyTool
                 continue;
             }
 
-            [$row, $wasThere] = $quickAdd->add($list, $name, $this->member(), 'claude', ['store_id' => $storeId]);
-            $row->load(['groceryItem', 'store']);
-            $label = $row->groceryItem->name.' ('.($row->store?->name ?? 'Either').')';
+            [$row, $wasThere] = $quickAdd->add($list, $name, $this->member(), 'claude');
+            $label = $row->loadMissing('groceryItem')->groceryItem->name;
 
             $wasThere ? $already[] = $label : $added[] = $label;
         }
@@ -54,7 +50,6 @@ class AddToGroceryList extends FamilyTool
     {
         return [
             'items' => $schema->array()->items($schema->string())->description('One item per entry, e.g. ["milk", "paper towels"].')->required(),
-            'store' => $schema->string()->description('Store to buy them at, e.g. "Aldi". New items remember it.'),
             'list' => $schema->string()->description('Another open list by name. Defaults to Groceries.'),
         ];
     }

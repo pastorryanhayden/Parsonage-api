@@ -10,20 +10,15 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('What still needs buying on the family\'s open lists, grouped by store (Walmart, Aldi, or "Either" when no store is set yet), plus staples waiting on a pantry check.')]
+#[Description('What still needs buying on the family\'s open lists, plus staples waiting on a pantry check. Every item is bought at whichever store the family is in, so the list isn\'t split by store.')]
 class GetGroceryList extends FamilyTool
 {
     public function handle(Request $request): Response
     {
-        $data = $request->validate(['store' => ['nullable', 'string', 'max:100']]);
-
-        $store = isset($data['store']) ? $this->store($data['store']) : null;
-
         $items = ListItem::query()
             ->whereHas('list', fn ($q) => $q->whereNull('archived_at'))
             ->whereIn('status', ['needed', 'pantry_check'])
-            ->when($store, fn ($q) => $q->where(fn ($w) => $w->where('store_id', $store->id)->orWhereNull('store_id')))
-            ->with(['groceryItem', 'store', 'list', 'recipes'])
+            ->with(['groceryItem', 'list', 'recipes'])
             ->orderBy('id')
             ->get();
 
@@ -35,17 +30,13 @@ class GetGroceryList extends FamilyTool
         $needed = $items->where('status', 'needed');
 
         return Response::json([
-            'by_store' => $needed->groupBy(fn (ListItem $i) => $i->store?->name ?? 'Either')
-                ->map(fn ($group) => $group->map($line)->values())
-                ->all(),
+            'needed' => $needed->map($line)->values()->all(),
             'pantry_check' => $items->where('status', 'pantry_check')->map($line)->values()->all(),
         ]);
     }
 
     public function schema(JsonSchema $schema): array
     {
-        return [
-            'store' => $schema->string()->description('Only this store\'s run (plus items with no store yet), e.g. "Walmart".'),
-        ];
+        return [];
     }
 }

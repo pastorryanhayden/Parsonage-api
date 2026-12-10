@@ -25,7 +25,6 @@ export function GroceriesPage() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('store') ?? (stores[0] ? String(stores[0].id) : PANTRY)
   const groceries = lists.data?.find((l) => l.kind === 'groceries') ?? null
-  const activeStore = stores.find((s) => String(s.id) === tab) ?? null
 
   return (
     <>
@@ -42,14 +41,11 @@ export function GroceriesPage() {
       />
 
       <div className="mb-4">
-        <QuickAdd
-          listId={groceries?.id ?? null}
-          storeId={activeStore?.id}
-          placeholder={activeStore ? `Add to ${activeStore.name}` : 'Add to Groceries'}
-        />
+        <QuickAdd listId={groceries?.id ?? null} placeholder="Add to Groceries" />
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParams({ store: v }, { replace: true })}>
+        <p className="text-muted-foreground mb-1.5 text-sm">I’m at</p>
         <TabsList className="w-full sm:w-fit">
           {stores.map((s) => (
             <TabsTrigger key={s.id} value={String(s.id)}>
@@ -76,15 +72,19 @@ export function GroceriesPage() {
 }
 
 function StoreRunView({ store }: { store: Store }) {
-  const { stores, sections } = useFamily()
+  const { sections } = useFamily()
   const run = useStoreRun(store.id)
   const updateItem = useUpdateItem()
   const updateGrocery = useUpdateGroceryItem()
   const finish = useFinishRun()
   const remove = useDeleteItem()
 
+  // Checking off records this store, so its cart and "Done shopping" only cover what was bought here.
   const toggle = (item: ListItem, inCart: boolean) =>
-    updateItem.mutate({ id: item.id, status: inCart ? 'in_cart' : 'needed' }, { onError: (e) => toast.error(errorMessage(e)) })
+    updateItem.mutate(
+      { id: item.id, status: inCart ? 'in_cart' : 'needed', ...(inCart ? { store_id: store.id } : {}) },
+      { onError: (e) => toast.error(errorMessage(e)) },
+    )
 
   const removeItem = (item: ListItem) => remove.mutate(item.id, { onError: (e) => toast.error(errorMessage(e)) })
 
@@ -98,34 +98,10 @@ function StoreRunView({ store }: { store: Store }) {
     <div className="grid gap-4">
       <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
         <ArrowDownUp className="size-3.5" />
-        {data.remaining} to get · walking {store.walk_from === 'back' ? 'back to front' : 'front to back'}
+        {data.remaining} to get · in {store.name} order, {store.walk_from === 'back' ? 'back to front' : 'front to back'}
       </p>
 
-      {nothing && <EmptyState>Nothing to get at {store.name}.</EmptyState>}
-
-      {data.either.length > 0 && (
-        <section className="rounded-lg border border-amber-300 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20">
-          <h2 className="border-b px-3 py-2 text-sm font-semibold">Which store? Pick once and it’s remembered.</h2>
-          <div className="divide-y">
-            {data.either.map((item) => (
-              <ItemRow key={item.id} item={item} showList onToggle={(v) => toggle(item, v)} onRemove={() => removeItem(item)}>
-                <div className="flex gap-1">
-                  {stores.map((s) => (
-                    <Button
-                      key={s.id}
-                      size="sm"
-                      variant="outline"
-                      onClick={() => updateGrocery.mutate({ id: item.grocery_item.id, default_store_id: s.id })}
-                    >
-                      {s.name}
-                    </Button>
-                  ))}
-                </div>
-              </ItemRow>
-            ))}
-          </div>
-        </section>
-      )}
+      {nothing && <EmptyState>Nothing on the list.</EmptyState>}
 
       {data.sections.map((group) => (
         <section key={group.section?.id ?? 'none'} className="rounded-lg border">

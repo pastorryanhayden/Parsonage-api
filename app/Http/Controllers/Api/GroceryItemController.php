@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Resources\GroceryItemResource;
 use App\Models\GroceryItem;
-use App\Models\ListItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -46,14 +45,6 @@ class GroceryItemController extends ApiController
         $data = $this->validated($request, creating: false, item: $groceryItem);
 
         $groceryItem->update($data);
-
-        if (array_key_exists('default_store_id', $data) && $data['default_store_id']) {
-            ListItem::query()
-                ->where('grocery_item_id', $groceryItem->id)
-                ->whereNull('store_id')
-                ->whereIn('status', ['needed', 'pantry_check'])
-                ->update(['store_id' => $data['default_store_id']]);
-        }
 
         return new GroceryItemResource($groceryItem);
     }

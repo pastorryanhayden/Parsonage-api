@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Archive, ArchiveRestore, ArrowLeft, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
@@ -6,36 +5,28 @@ import { Archive, ArchiveRestore, ArrowLeft, MoreHorizontal, Pencil, Trash2 } fr
 import { errorMessage } from '@/lib/api'
 import type { ListItem } from '@/lib/types'
 import { useDeleteItem, useDeleteList, useList, useSaveList, useUpdateItem } from '@/hooks/queries'
-import { useFamily } from '@/hooks/useFamily'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorAlert, PageHeader } from '@/components/common'
 import { ItemRow } from '@/components/groceries/ItemRow'
 import { QuickAdd } from '@/components/groceries/QuickAdd'
 
-const EITHER = 'either'
-
 export function ListPage() {
   const { id } = useParams()
   const listId = Number(id)
   const navigate = useNavigate()
-  const { stores } = useFamily()
   const list = useList(listId)
   const save = useSaveList()
   const removeList = useDeleteList()
   const update = useUpdateItem()
   const remove = useDeleteItem()
-  const [storeFilter, setStoreFilter] = useState<string>('all')
 
   if (list.isPending) return <Skeleton className="h-64" />
   if (list.isError) return <ErrorAlert error={list.error} onRetry={() => list.refetch()} />
 
   const data = list.data
-  const items = (data.items ?? []).filter((i) =>
-    storeFilter === 'all' ? true : storeFilter === EITHER ? i.store_id === null : String(i.store_id) === storeFilter,
-  )
+  const items = data.items ?? []
   const needed = items.filter((i) => i.status !== 'in_cart')
   const inCart = items.filter((i) => i.status === 'in_cart')
 
@@ -93,24 +84,8 @@ export function ListPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="min-w-60 flex-1">
-          <QuickAdd listId={data.archived_at ? null : data.id} placeholder={`Add to ${data.name}`} />
-        </div>
-        <Select value={storeFilter} onValueChange={setStoreFilter}>
-          <SelectTrigger className="w-36" aria-label="Show store">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All stores</SelectItem>
-            {stores.map((s) => (
-              <SelectItem key={s.id} value={String(s.id)}>
-                {s.name}
-              </SelectItem>
-            ))}
-            <SelectItem value={EITHER}>Either</SelectItem>
-          </SelectContent>
-        </Select>
+      <div className="mb-4">
+        <QuickAdd listId={data.archived_at ? null : data.id} placeholder={`Add to ${data.name}`} />
       </div>
 
       {needed.length === 0 && inCart.length === 0 && <EmptyState>Nothing on this list.</EmptyState>}
@@ -118,26 +93,7 @@ export function ListPage() {
       {needed.length > 0 && (
         <div className="divide-y rounded-lg border">
           {needed.map((item) => (
-            <ItemRow key={item.id} item={item} onToggle={(v) => toggle(item, v)} onRemove={() => remove.mutate(item.id)}>
-              <Select
-                value={item.store_id ? String(item.store_id) : EITHER}
-                onValueChange={(v) =>
-                  update.mutate({ id: item.id, store_id: v === EITHER ? null : Number(v), remember_store: v !== EITHER })
-                }
-              >
-                <SelectTrigger size="sm" className="w-28" aria-label={`Store for ${item.grocery_item.name}`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {stores.map((s) => (
-                    <SelectItem key={s.id} value={String(s.id)}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={EITHER}>Either</SelectItem>
-                </SelectContent>
-              </Select>
-            </ItemRow>
+            <ItemRow key={item.id} item={item} onToggle={(v) => toggle(item, v)} onRemove={() => remove.mutate(item.id)} />
           ))}
         </div>
       )}

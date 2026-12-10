@@ -482,7 +482,7 @@ export function useAddItem() {
 export function useUpdateItem() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: number; status?: ListItem['status']; store_id?: number | null; qty?: number | null; unit?: string | null; note?: string | null; remember_store?: boolean }) =>
+    mutationFn: ({ id, ...body }: { id: number; status?: ListItem['status']; store_id?: number | null; qty?: number | null; unit?: string | null; note?: string | null }) =>
       apiData<ListItem>(`/list-items/${id}`, { method: 'PATCH', body }),
     onSuccess: () => invalidate('run', 'list', 'pantry-check'),
   })

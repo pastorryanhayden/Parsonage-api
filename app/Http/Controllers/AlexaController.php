@@ -12,7 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 
 /**
  * The private Alexa skill. Each request is already checked as Amazon's and
@@ -50,7 +49,7 @@ class AlexaController extends Controller
 
         return match ($request->json('request.intent.name')) {
             'AddItemIntent' => $this->addItems((string) $slots->get('item')),
-            'ReadListIntent' => $this->readList($slots->get('store')),
+            'ReadListIntent' => $this->readList(),
             'WhatsForDinnerIntent' => $this->dinner($slots->get('date')),
             'CalendarIntent' => $this->calendar($slots->get('date')),
             'AMAZON.HelpIntent' => $this->ask(self::HELP, 'What would you like?'),
@@ -86,45 +85,24 @@ class AlexaController extends Controller
         return $this->say(implode(' ', $speech));
     }
 
-    private function readList(?string $storeName): JsonResponse
+    private function readList(): JsonResponse
     {
-        $store = null;
-        if ($storeName) {
-            $store = Store::query()->whereRaw('lower(name) = ?', [mb_strtolower($storeName)])->first();
-            if (! $store) {
-                $stores = Store::query()->orderBy('sort')->pluck('name')->all();
-
-                return $this->say("I don't know a store called {$storeName}. Your stores are ".$this->join($stores).'.');
-            }
-        }
-
         $items = ListItem::query()
             ->whereHas('list', fn ($q) => $q->whereNull('archived_at'))
             ->where('status', 'needed')
-            ->when($store, fn ($q) => $q->where(fn ($w) => $w->where('store_id', $store->id)->orWhereNull('store_id')))
-            ->with(['groceryItem', 'store'])
+            ->with('groceryItem')
             ->orderBy('id')
             ->get();
 
+        // Every item is on every store's run, so a store name doesn't narrow it.
         if ($items->isEmpty()) {
-            return $this->say($store ? "Nothing on the {$store->name} list." : 'The list is empty.');
+            return $this->say('The list is empty.');
         }
 
-        $groups = $items->groupBy(fn (ListItem $i) => $i->store?->name ?? '');
-        $parts = $groups->sortKeysUsing(fn ($a, $b) => ($a === '') <=> ($b === '') ?: strcmp($a, $b))
-            ->map(function (Collection $group, string $name) use ($groups) {
-                $things = $this->join($group->map(fn (ListItem $i) => $i->groceryItem->name)->unique()->all());
-
-                if ($groups->count() === 1 && $name === '') {
-                    return $things.'.';
-                }
-
-                return ($name === '' ? 'From either store: ' : "At {$name}: ").$things.'.';
-            });
-
+        $things = $this->join($items->map(fn (ListItem $i) => $i->groceryItem->name)->unique()->values()->all());
         $count = $items->count();
 
-        return $this->say(($count === 1 ? 'One thing' : "{$count} things").' on the list. '.$parts->join(' '));
+        return $this->say(($count === 1 ? 'One thing' : "{$count} things").' on the list. '.$things.'.');
     }
 
     private function dinner(?string $date): JsonResponse

@@ -34,7 +34,7 @@ class ShoppingController extends ApiController
     public function finish(Store $store): JsonResponse
     {
         $cleared = ListItem::query()
-            ->where('store_id', $store->id)
+            ->where(fn ($q) => $q->where('store_id', $store->id)->orWhereNull('store_id'))
             ->where('status', 'in_cart')
             ->delete();
 

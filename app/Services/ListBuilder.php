@@ -105,7 +105,6 @@ class ListBuilder
                 $listItem = ListItem::create([
                     'list_id' => $list->id,
                     'grocery_item_id' => $item->id,
-                    'store_id' => $item->default_store_id,
                     'qty' => $line['qty'],
                     'unit' => $line['unit'],
                     'status' => $item->is_staple ? 'pantry_check' : 'needed',

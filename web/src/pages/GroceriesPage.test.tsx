@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { App } from '@/App'
@@ -30,7 +30,7 @@ function item(id: number, name: string, extra: Partial<ListItem> = {}): ListItem
 
 const walmartRun: StoreRun = {
   store: haydens.stores[0],
-  either: [item(3, 'Bananas', { grocery_item: { id: 103, name: 'Bananas', default_store_id: null, section_id: 100, is_staple: false, aliases: [] } })],
+  either: [],
   sections: [
     {
       section: { id: 101, name: 'Dairy', sort: 2 },
@@ -47,7 +47,7 @@ const walmartRun: StoreRun = {
     { section: { id: 100, name: 'Produce', sort: 1 }, items: [item(2, 'Onions', { list_name: 'Chili night' })] },
   ],
   in_cart: [],
-  remaining: 4,
+  remaining: 3,
 }
 
 function setup() {
@@ -60,6 +60,7 @@ function setup() {
     'GET /stores/:id/run': () => walmartRun,
     'PATCH /list-items/:id': (call) => ({ ...item(1, 'Milk'), ...(call.body as object) }),
     'PATCH /grocery-items/:id': (call) => ({ id: 103, name: 'Bananas', ...(call.body as object) }),
+    'POST /lists/:id/items': (call) => ({ ...item(9, 'Bananas'), ...(call.body as object) }),
   })
 }
 
@@ -70,8 +71,9 @@ describe('groceries', () => {
 
     expect(await screen.findByText('Dairy')).toBeInTheDocument()
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Which store? Pick once and it’s remembered.', 'Dairy', 'Produce'])
-    expect(screen.getByText(/4 to get · walking back to front/)).toBeInTheDocument()
+    expect(headings).toEqual(['Dairy', 'Produce'])
+    expect(screen.getByText(/3 to get · in Walmart order, back to front/)).toBeInTheDocument()
+    expect(screen.getByText('I’m at')).toBeInTheDocument()
     expect(screen.getByText('Chili night')).toBeInTheDocument()
   })
 
@@ -85,7 +87,7 @@ describe('groceries', () => {
     expect(lasagna.closest('span')?.parentElement).toHaveTextContent('For Lasagna (mozzarella), Tacos')
   })
 
-  it('puts an item in the cart when ticked', async () => {
+  it('puts an item in the cart at the store you’re in', async () => {
     const { calls } = setup()
     renderApp(<App />, { route: '/groceries' })
 
@@ -93,17 +95,19 @@ describe('groceries', () => {
 
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH' && c.path === '/list-items/1')).toBeTruthy())
     const patch = calls.find((c) => c.path === '/list-items/1')!
-    expect(patch.body).toEqual({ status: 'in_cart' })
+    expect(patch.body).toEqual({ status: 'in_cart', store_id: 1 })
     expect(patch.headers['X-Household-Id']).toBe('5')
   })
 
-  it('remembers which store an "either" item belongs to', async () => {
+  it('adds to the whole list without picking a store', async () => {
     const { calls } = setup()
-    renderApp(<App />, { route: '/groceries' })
+    renderApp(<App />, { route: '/groceries?store=2' })
 
-    const either = (await screen.findByText('Which store? Pick once and it’s remembered.')).closest('section')!
-    await userEvent.click(within(either).getByRole('button', { name: 'Aldi' }))
+    await screen.findByText('Dairy')
+    await userEvent.type(screen.getByPlaceholderText('Add to Groceries'), 'Bananas{Enter}')
 
-    await waitFor(() => expect(calls.find((c) => c.path === '/grocery-items/103')?.body).toEqual({ default_store_id: 2 }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/lists/1/items')).toBeTruthy())
+    expect(calls.find((c) => c.path === '/lists/1/items')!.body).toEqual({ name: 'Bananas' })
+    expect(screen.queryByText(/Which store/)).not.toBeInTheDocument()
   })
 })

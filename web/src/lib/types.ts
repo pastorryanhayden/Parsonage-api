@@ -84,6 +84,7 @@ export interface ListItem {
   list_id: number
   list_name?: string
   grocery_item: GroceryItem
+  /** Where it was checked off; null while it's still needed. */
   store_id: number | null
   qty: number | string | null
   unit: string | null
@@ -111,6 +112,7 @@ export interface GroceryList {
 
 export interface StoreRun {
   store: Store
+  /** Always empty now: every item shows at every store. Kept for older app builds. */
   either: ListItem[]
   sections: { section: Section | null; items: ListItem[] }[]
   in_cart: ListItem[]

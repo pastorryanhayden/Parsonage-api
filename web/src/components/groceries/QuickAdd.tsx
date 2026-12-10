@@ -11,10 +11,10 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/common'
 
 /**
- * "paper towels" + Enter. Suggests items the family has bought before, so a
- * known item lands on its own store; a new one lands on storeId (or Either).
+ * "paper towels" + Enter. Suggests items the family has bought before. Items
+ * show at every store; each store sorts them into its own walking order.
  */
-export function QuickAdd({ listId, storeId, placeholder = 'Add an item' }: { listId: number | null; storeId?: number | null; placeholder?: string }) {
+export function QuickAdd({ listId, placeholder = 'Add an item' }: { listId: number | null; placeholder?: string }) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const search = useDebounced(text, 200)
@@ -24,7 +24,7 @@ export function QuickAdd({ listId, storeId, placeholder = 'Add an item' }: { lis
   function addItem(body: { name?: string; grocery_item_id?: number }, label: string) {
     if (!listId) return
     add.mutate(
-      { listId, ...body, store_id: storeId ?? undefined },
+      { listId, ...body },
       {
         onSuccess: (r) => {
           setText('')

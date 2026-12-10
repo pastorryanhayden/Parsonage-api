@@ -67,14 +67,14 @@ class ClaudeConnectorTest extends TestCase
         [, $household] = $this->startFamily();
         $this->connect();
 
-        $added = $this->useTool('add-to-grocery-list', ['items' => ['milk', 'paper towels'], 'store' => 'Aldi']);
-        $this->assertSame(['milk (Aldi)', 'paper towels (Aldi)'], $added['added']);
+        $added = $this->useTool('add-to-grocery-list', ['items' => ['milk', 'paper towels']]);
+        $this->assertSame(['milk', 'paper towels'], $added['added']);
 
         $again = $this->useTool('add-to-grocery-list', ['items' => ['Milk']]);
-        $this->assertSame(['milk (Aldi)'], $again['already_on_list']);
+        $this->assertSame(['milk'], $again['already_on_list']);
 
         $list = $this->useTool('get-grocery-list');
-        $this->assertSame(['milk', 'paper towels'], $list['by_store']['Aldi']);
+        $this->assertSame(['milk', 'paper towels'], $list['needed']);
 
         $removed = $this->useTool('remove-from-grocery-list', ['items' => ['paper towels', 'kale']]);
         $this->assertSame(['paper towels'], $removed['removed']);
@@ -156,7 +156,7 @@ class ClaudeConnectorTest extends TestCase
         $this->startFamily('Someone', 'The Others');
         $this->postJson('/api/lists/'.$this->groceriesListId().'/items', ['name' => 'Their secret item'])->assertCreated();
         $this->app['auth']->forgetGuards();
-        $this->assertSame([], $this->useTool('get-grocery-list')['by_store']);
+        $this->assertSame([], $this->useTool('get-grocery-list')['needed']);
     }
 
     public function test_only_a_parent_can_make_a_link(): void

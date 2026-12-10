@@ -17,16 +17,12 @@ class QuickAdd
     public function __construct(private GroceryItemMatcher $matcher) {}
 
     /**
-     * @param  array{store_id?: ?int, qty?: ?float, unit?: ?string, note?: ?string}  $details
+     * @param  array{qty?: ?float, unit?: ?string, note?: ?string}  $details
      * @return array{0: ListItem, 1: bool} the row, and whether it was already on the list
      */
     public function add(GroceryList $list, GroceryItem|string $item, ?Membership $by, string $source = 'manual', array $details = []): array
     {
         $item = $item instanceof GroceryItem ? $item : $this->matcher->findOrCreate($item);
-
-        if (! empty($details['store_id']) && ! $item->default_store_id) {
-            $item->update(['default_store_id' => $details['store_id']]);
-        }
 
         // Already on this list and not bought yet: don't add a second row.
         $existing = $list->items()
@@ -40,7 +36,6 @@ class QuickAdd
 
         $row = $list->items()->create([
             'grocery_item_id' => $item->id,
-            'store_id' => $details['store_id'] ?? $item->default_store_id,
             'qty' => $details['qty'] ?? null,
             'unit' => $details['unit'] ?? null,
             'note' => $details['note'] ?? null,
