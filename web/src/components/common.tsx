@@ -89,8 +89,13 @@ export function cssColor(color: string | null | undefined): string {
   return NAMED[color.toLowerCase()] ?? color
 }
 
-// The API's own palette (Membership::COLORS) plus a few more.
-export const COLOR_CHOICES = ['#2F6FDE', '#D6336C', '#2B9348', '#F08C00', '#7048E8', '#0C8599', '#C2255C', '#5C940D', '#E03131', '#495057']
+// The API's own palette (Membership::COLORS), in the same order. Each is
+// mid-tone so dots and event chips read on light and dark backgrounds.
+export const COLOR_CHOICES = [
+  '#2F6FDE', '#D6336C', '#2B9348', '#F08C00', '#7048E8', '#0C8599', '#C2255C', '#5C940D',
+  '#E03131', '#2B9BD8', '#AE3EC9', '#0CA678', '#E8590C', '#9C6B3C', '#E8749C', '#C99400',
+  '#9775FA', '#74B816', '#66809E', '#495057',
+]
 
 export function Field({
   label,

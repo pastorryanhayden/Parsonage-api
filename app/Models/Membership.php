@@ -12,8 +12,17 @@ class Membership extends Model
 
     public const ROLES = ['owner', 'adult', 'teen', 'kid'];
 
-    /** Default per-person colors, handed out in order. */
-    public const COLORS = ['#2F6FDE', '#D6336C', '#2B9348', '#F08C00', '#7048E8', '#0C8599', '#C2255C', '#5C940D'];
+    /**
+     * Per-person colors: the choices in the web and iPhone color pickers, and
+     * the defaults new members are handed in order. Keep in step with
+     * COLOR_CHOICES in web/src/components/common.tsx and PersonColors in the
+     * iOS app. Add new colors at the end so existing defaults don't shift.
+     */
+    public const COLORS = [
+        '#2F6FDE', '#D6336C', '#2B9348', '#F08C00', '#7048E8', '#0C8599', '#C2255C', '#5C940D',
+        '#E03131', '#2B9BD8', '#AE3EC9', '#0CA678', '#E8590C', '#9C6B3C', '#E8749C', '#C99400',
+        '#9775FA', '#74B816', '#66809E', '#495057',
+    ];
 
     protected $fillable = ['household_id', 'user_id', 'name', 'role', 'color'];
 
