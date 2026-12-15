@@ -192,6 +192,10 @@ export interface Occurrence {
   id: string
   event_id: number
   title: string
+  /** The title without a leading "Noah: " that names family members; older servers leave it out. */
+  display_title?: string
+  /** Who the event is for, by name ("Darci and Addie"), or null for the whole family. */
+  who?: string | null
   all_day: boolean
   date: string
   starts_at: string | null

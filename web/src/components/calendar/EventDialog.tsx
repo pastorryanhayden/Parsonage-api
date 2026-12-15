@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { Lock, MapPin, Repeat, Trash2 } from 'lucide-react'
+import { Lock, MapPin, Repeat, Trash2, Users } from 'lucide-react'
 
 import { errorMessage } from '@/lib/api'
 import { formatTime, shortDate, wallTime } from '@/lib/dates'
@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ColorDot, Field, Spinner } from '@/components/common'
 import { EventReminder } from './EventReminder'
+import { eventTitle } from './EventLine'
 import { addHour, blankForm, formFromEvent, moveStart, toInput, validate, type EventFormState } from './eventForm'
 
 export type EventDialogTarget = { mode: 'new'; date: string; calendarId?: number | null } | { mode: 'open'; occurrence: Occurrence }
@@ -58,12 +59,18 @@ function ReadOnlyEvent({ occurrence }: { occurrence: Occurrence }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{occurrence.title}</DialogTitle>
+        <DialogTitle>{eventTitle(occurrence)}</DialogTitle>
         <DialogDescription>
           <When occurrence={occurrence} />
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-2 text-sm">
+        {occurrence.who && (
+          <p className="flex items-center gap-2">
+            <Users className="text-muted-foreground size-4" />
+            {occurrence.who}
+          </p>
+        )}
         {occurrence.location && (
           <p className="flex items-center gap-2">
             <MapPin className="text-muted-foreground size-4" />
