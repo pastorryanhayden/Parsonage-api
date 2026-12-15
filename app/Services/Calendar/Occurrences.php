@@ -3,6 +3,7 @@
 namespace App\Services\Calendar;
 
 use App\Models\Event;
+use App\Models\Membership;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -45,9 +46,12 @@ class Occurrences
             $query->visibleTo($memberId);
         }
 
-        return $query->get()
+        $events = $query->get();
+        $people = $this->people($events->pluck('household_id')->unique()->all());
+
+        return $events
             ->flatMap(fn (Event $event) => collect($this->expand($event, $from, $to, $tz))
-                ->map(fn (array $span) => $this->present($event, $span[0], $span[1], $tz)))
+                ->map(fn (array $span) => $this->present($event, $span[0], $span[1], $tz, $people[$event->household_id] ?? collect())))
             ->sortBy([['all_day', 'desc'], ['sort_key', 'asc'], ['title', 'asc']])
             ->values()
             ->map(fn (array $o) => collect($o)->except('sort_key')->all());
@@ -123,21 +127,56 @@ class Occurrences
         return $start->lt($to) && $end->gt($from);
     }
 
-    /** @return array<string, mixed> */
-    private function present(Event $event, CarbonImmutable $start, CarbonImmutable $end, string $tz): array
+    /**
+     * Each family's members, keyed by household and then membership id.
+     *
+     * @param  list<int>  $householdIds
+     * @return array<int, Collection<int, Membership>>
+     */
+    private function people(array $householdIds): array
+    {
+        if ($householdIds === []) {
+            return [];
+        }
+
+        return Membership::query()->whereIn('household_id', $householdIds)->get()
+            ->groupBy('household_id')
+            ->map(fn (Collection $members) => $members->keyBy('id'))
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, Membership>  $people
+     * @return array<string, mixed>
+     */
+    private function present(Event $event, CarbonImmutable $start, CarbonImmutable $end, string $tz, Collection $people): array
     {
         $members = $event->members;
         $subscription = $event->subscription;
 
+        // "Noah: Renflexus" shows as "Renflexus" in Noah's color; the name moves to `who`.
+        $label = EventLabel::split($event->title, $people->pluck('name', 'id')->all());
+        $named = $people->only($label['member_ids'])->values();
+
         $colors = $members->pluck('color')->filter()->values()->all();
+        if ($colors === []) {
+            $colors = $named->pluck('color')->filter()->values()->all();
+        }
         if ($colors === [] && $subscription) {
             $colors = array_values(array_filter([$subscription->color ?? $subscription->member?->color]));
+        }
+
+        $who = $members->isNotEmpty() ? $members : $named;
+        if ($who->isEmpty() && $subscription?->member) {
+            $who = collect([$subscription->member]);
         }
 
         return [
             'id' => $event->id.':'.$start->toDateString(),
             'event_id' => $event->id,
             'title' => $event->title,
+            'display_title' => $label['title'],
+            'who' => $who->isEmpty() ? null : $who->pluck('name')->join(', ', ' and '),
             'all_day' => $event->all_day,
             'date' => $start->toDateString(),
             'starts_at' => $event->all_day ? null : $start->toIso8601String(),

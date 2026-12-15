@@ -217,4 +217,40 @@ class CalendarTest extends TestCase
         $this->postJson('/api/calendar-feeds', ['member_id' => $membership->id])->assertCreated();
         $this->postJson('/api/events', ['title' => 'Youth group', 'starts_at' => '2026-12-06 18:00'])->assertCreated();
     }
+    public function test_calendar_titles_drop_a_leading_family_name_and_keep_it_in_who(): void
+    {
+        $this->startFamily();
+        $noah = $this->kid('Noah');
+        $darci = $this->kid('Darci');
+        $addie = $this->kid('Addie');
+        $noahColor = Membership::find($noah)->color;
+
+        $this->postJson('/api/events', ['title' => 'Noah: Renflexus', 'starts_at' => '2026-12-16 09:30', 'member_ids' => [$noah]])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Darci/Addie: 1/2 Day', 'starts_at' => '2026-12-18 11:45'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Addie - Sarah Bush Lincoln', 'starts_at' => '2026-12-16 15:00'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'BBC: Cantata', 'starts_at' => '2026-12-19 18:00'])->assertCreated();
+        $this->postJson('/api/events', ['title' => 'Piano', 'starts_at' => '2026-12-17 16:00', 'member_ids' => [$darci]])->assertCreated();
+
+        $events = collect($this->getJson('/api/events?start=2026-12-15&end=2026-12-21')->assertOk()->json())->keyBy('title');
+
+        // The stored title stays as typed; only the label changes.
+        $this->assertSame('Renflexus', $events['Noah: Renflexus']['display_title']);
+        $this->assertSame('Noah', $events['Noah: Renflexus']['who']);
+        $this->assertSame([$noahColor], $events['Noah: Renflexus']['colors']);
+
+        // Names with no one assigned still give the event their colors.
+        $this->assertSame('1/2 Day', $events['Darci/Addie: 1/2 Day']['display_title']);
+        $this->assertSame('Darci and Addie', $events['Darci/Addie: 1/2 Day']['who']);
+        $this->assertSame([Membership::find($darci)->color, Membership::find($addie)->color], $events['Darci/Addie: 1/2 Day']['colors']);
+        $this->assertSame([], $events['Darci/Addie: 1/2 Day']['member_ids']);
+
+        $this->assertSame('Sarah Bush Lincoln', $events['Addie - Sarah Bush Lincoln']['display_title']);
+
+        // A prefix that isn't a family member is part of the title.
+        $this->assertSame('BBC: Cantata', $events['BBC: Cantata']['display_title']);
+        $this->assertNull($events['BBC: Cantata']['who']);
+
+        $this->assertSame('Piano', $events['Piano']['display_title']);
+        $this->assertSame('Darci', $events['Piano']['who']);
+    }
 }
